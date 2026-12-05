@@ -151,6 +151,7 @@ const CONFIG = {
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
+  DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
   AFTER_ORDER_NOTE: "商品到貨後，我們會再以 Email 通知你填寫收件資料與運費。",
   PAYMENT_INFO: "請於 1 天內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。",
   PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
@@ -197,7 +198,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他",
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options))
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -212,6 +213,7 @@ function parseOptions(s){
 function normOpts(a){ return (a||[]).map(o=>({name:o.name, stock:(o.stock===null||o.stock===undefined)?999:Number(o.stock)})); }
 function keyOf(id,opt){ return opt ? id+"||"+opt : id; }
 function splitKey(k){ const i=k.indexOf("||"); return i<0 ? {id:k,opt:""} : {id:k.slice(0,i),opt:k.slice(i+2)}; }
+function limitOf(p){ return Number(p.limit)>0 ? Number(p.limit) : CONFIG.DEFAULT_LIMIT; }
 function hasOpts(p){ return p.options && p.options.length>0; }
 function stockOf(p,opt){ if(hasOpts(p)){ const o=p.options.find(x=>x.name===opt); return o?o.stock:0; } return p.stock; }
 function soldOut(p){ return hasOpts(p) ? p.options.every(o=>o.stock<=0) : p.stock<=0; }
@@ -270,7 +272,7 @@ async function refreshLive(){
     Object.keys(cart).forEach(k=>{
       const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
       if(!p){ delete cart[k]; return; }
-      const m = stockOf(p,opt);
+      const m = Math.min(stockOf(p,opt), limitOf(p));
       if(cart[k]>m) cart[k]=Math.max(0,m);
       if(cart[k]===0) delete cart[k];
     });
@@ -294,12 +296,14 @@ function renderGrid(){
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
       : (st==="live" && p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
     const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":""}</option>`).join("")}</select>` : "";
+    const lim = limitOf(p), limLine = lim<99 ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : "";
     const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "";
     return `<article class="card">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
       ${sel}
+      ${limLine}
       ${whenLine}
       <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":"加入"}</button></div></div>
     </article>`;
@@ -331,12 +335,13 @@ function add(id,opt){
   if(saleState(p)!=="live"){ toast("目前不在販售時間"); return; }
   if(hasOpts(p) && !opt){ toast("請先選擇款式"); return; }
   const k = keyOf(id,opt), cur = cart[k]||0;
+  if(cur+1>limitOf(p)){ toast(`每人限購 ${limitOf(p)} 個`); return; }
   if(cur+1>stockOf(p,opt)){ toast("已達庫存上限"); return; }
   cart[k]=cur+1; save(); updateBadge(); renderCart();
 }
 function setQty(k,q){
   const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
-  if(q<=0) delete cart[k]; else cart[k]=Math.min(q,p?stockOf(p,opt):q);
+  if(q<=0) delete cart[k]; else cart[k]=Math.min(q,p?Math.min(stockOf(p,opt),limitOf(p)):q);
   save(); updateBadge(); renderCart();
 }
 
@@ -484,7 +489,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 (async function init(){
   document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; $("#foot").textContent = CONFIG.FOOTER;
   load(); await loadProducts();
-  Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; });
+  Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
   renderChips(); renderGrid(); updateBadge();
   setInterval(refreshLive, 20000);
   // 每秒更新倒數；時間到了自動切換成可購買
