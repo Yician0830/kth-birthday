@@ -58,8 +58,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @media (min-width:720px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
 @media (min-width:980px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
-.thumb{aspect-ratio:1/1;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
-.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb{aspect-ratio:9/16;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block}
 .thumb .ph{font-family:var(--font-display);font-size:44px;font-weight:700;color:var(--muted)}
 .tag{position:absolute;left:8px;top:8px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px}
 .tag.out{background:var(--danger);color:#fff}
@@ -71,6 +71,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .price{font-family:var(--font-display);font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
 .add{border:0;background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px}
 .add:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+.opt{margin-top:6px;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 10px;font-size:14px}
 .when{font-size:12px;color:var(--warn);margin:0;font-variant-numeric:tabular-nums}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
@@ -84,9 +85,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .x{border:0;background:none;font-size:24px;line-height:1;color:var(--muted);padding:4px 8px}
 .sheet-b{overflow-y:auto;padding:8px 20px;flex:1}
 .sheet-f{padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
-.line{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.line .s{width:56px;height:56px;border-radius:8px;background:var(--line);overflow:hidden;display:grid;place-items:center;color:var(--muted);font-weight:700}
-.line .s img{width:100%;height:100%;object-fit:cover}
+.line{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.line .s{width:36px;height:64px;border-radius:8px;background:var(--line);overflow:hidden;display:grid;place-items:center;color:var(--muted);font-weight:700}
+.line .s img{width:100%;height:100%;object-fit:contain}
 .line .t{min-width:0}
 .line .t b{display:block;font-size:14px;overflow-wrap:anywhere}
 .line .t span{font-size:13px;color:var(--muted)}
@@ -189,10 +190,24 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他",
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end)
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options))
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
+
+/* ---- 款式（試算表 options 欄：款式A:30、款式B:20、款式C） ---- */
+function parseOptions(s){
+  return String(s||"").split(/[,，、\n|]+/).map(x=>x.trim()).filter(Boolean).map(x=>{
+    const m = x.match(/^(.*?)[:：]\s*(\d+)$/);
+    return m ? {name:m[1].trim(), stock:Number(m[2])} : {name:x, stock:null};
+  }).filter(o=>o.name);
+}
+function normOpts(a){ return (a||[]).map(o=>({name:o.name, stock:(o.stock===null||o.stock===undefined)?999:Number(o.stock)})); }
+function keyOf(id,opt){ return opt ? id+"||"+opt : id; }
+function splitKey(k){ const i=k.indexOf("||"); return i<0 ? {id:k,opt:""} : {id:k.slice(0,i),opt:k.slice(i+2)}; }
+function hasOpts(p){ return p.options && p.options.length>0; }
+function stockOf(p,opt){ if(hasOpts(p)){ const o=p.options.find(x=>x.name===opt); return o?o.stock:0; } return p.stock; }
+function soldOut(p){ return hasOpts(p) ? p.options.every(o=>o.stock<=0) : p.stock<=0; }
 
 /* ---- 開賣時間（一律以台灣時間 UTC+8 解讀） ---- */
 function parseTime(s){
@@ -224,7 +239,7 @@ async function fetchLive(){
   const r = await fetch(u, {cache:"no-store"});
   const j = await r.json();
   if(!j.ok) throw new Error(j.error || "fail");
-  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock)}));
+  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)}));
 }
 async function loadProducts(){
   // 優先讀 Apps Script（庫存即時），失敗才退回試算表發布的 CSV
@@ -245,10 +260,12 @@ async function refreshLive(){
     const next = await fetchLive();
     if(JSON.stringify(next) === JSON.stringify(products)) return;
     products = next;
-    Object.keys(cart).forEach(id=>{
-      const p = products.find(x=>x.id===id);
-      if(!p) delete cart[id]; else if(cart[id]>p.stock) cart[id]=Math.max(0,p.stock);
-      if(cart[id]===0) delete cart[id];
+    Object.keys(cart).forEach(k=>{
+      const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
+      if(!p){ delete cart[k]; return; }
+      const m = stockOf(p,opt);
+      if(cart[k]>m) cart[k]=Math.max(0,m);
+      if(cart[k]===0) delete cart[k];
     });
     save(); updateBadge();
     if(activeCat!=="全部" && !products.some(x=>x.category===activeCat)) activeCat="全部";
@@ -264,23 +281,31 @@ function renderChips(){
 function renderGrid(){
   const list = products.filter(p=>activeCat==="全部"||p.category===activeCat);
   $("#empty").hidden = list.length>0;
+  const keep = {}; document.querySelectorAll("select.opt").forEach(x=>{ keep[x.dataset.id]=x.value; });
   $("#grid").innerHTML = list.map(p=>{
-    const out = p.stock<=0, st = saleState(p), off = out || st!=="live";
+    const out = soldOut(p), st = saleState(p), off = out || st!=="live";
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
       : (st==="live" && p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
+    const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":""}</option>`).join("")}</select>` : "";
     const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "";
     return `<article class="card">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
+      ${sel}
       ${whenLine}
       <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":"加入"}</button></div></div>
     </article>`;
   }).join("");
+  document.querySelectorAll("select.opt").forEach(x=>{
+    if(keep[x.dataset.id]===undefined) return;
+    const o = [...x.options].find(y=>y.value===keep[x.dataset.id] && !y.disabled);
+    if(o) x.value = o.value;
+  });
   lastStates = products.map(saleState).join();
 }
 function cartItems(){
-  return Object.entries(cart).map(([id,q])=>({p:products.find(x=>x.id===id),q})).filter(x=>x.p);
+  return Object.entries(cart).map(([k,q])=>{ const {id,opt}=splitKey(k); return {k,opt,p:products.find(x=>x.id===id),q}; }).filter(x=>x.p);
 }
 function subtotal(){ return cartItems().reduce((s,x)=>s+x.p.price*x.q,0); }
 function split(sub){ const bal=Math.min(CONFIG.BALANCE,sub); return {sub,bal,now:sub-bal}; }
@@ -294,16 +319,17 @@ function breakdown(sub){
 function updateBadge(){ $("#cartN").textContent = cartItems().reduce((s,x)=>s+x.q,0); }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,1800); }
 
-function add(id){
+function add(id,opt){
   const p = products.find(x=>x.id===id); if(!p) return;
   if(saleState(p)!=="live"){ toast("目前不在販售時間"); return; }
-  const cur = cart[id]||0;
-  if(cur+1>p.stock){ toast("已達庫存上限"); return; }
-  cart[id]=cur+1; save(); updateBadge(); toast("已加入購物車");
+  if(hasOpts(p) && !opt){ toast("請先選擇款式"); return; }
+  const k = keyOf(id,opt), cur = cart[k]||0;
+  if(cur+1>stockOf(p,opt)){ toast("已達庫存上限"); return; }
+  cart[k]=cur+1; save(); updateBadge(); toast("已加入購物車");
 }
-function setQty(id,q){
-  const p = products.find(x=>x.id===id);
-  if(q<=0) delete cart[id]; else cart[id]=Math.min(q,p?p.stock:q);
+function setQty(k,q){
+  const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
+  if(q<=0) delete cart[k]; else cart[k]=Math.min(q,p?stockOf(p,opt):q);
   save(); updateBadge(); renderCart();
 }
 
@@ -323,10 +349,10 @@ function renderCart(){
   }
   const sub = subtotal();
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b">${items.map(({p,q})=>`<div class="line">
+    <div class="sheet-b">${items.map(({k,p,opt,q})=>`<div class="line">
       <div class="s">${p.image?`<img src="${esc(p.image)}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
-      <div class="t"><b>${esc(p.name)}</b><span>${fmt(p.price)}</span></div>
-      <div class="qty"><button data-q="${esc(p.id)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(p.id)}" data-d="1" aria-label="增加">＋</button></div>
+      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${fmt(p.price)}</span></div>
+      <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
     <div class="sheet-f">
       <div class="sum total"><span>商品小計</span><span>${fmt(sub)}</span></div>
@@ -356,7 +382,7 @@ async function submitOrder(e){
   const err=$("#err"); err.textContent="";
   const email = $("#fEmail").value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; return; }
-  const items = cartItems().map(({p,q})=>({id:p.id,name:p.name,price:p.price,qty:q}));
+  const items = cartItems().map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
   if(!items.length){ err.textContent="購物車是空的。"; return; }
   const total = subtotal();
   const btn=$("#submitBtn"); btn.disabled=true; btn.textContent="送出中…";
@@ -385,7 +411,7 @@ async function submitOrder(e){
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
   if(t.classList.contains("chip")){ activeCat=t.dataset.c; renderChips(); renderGrid(); return; }
-  if(t.classList.contains("add")){ add(t.dataset.id); return; }
+  if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); add(t.dataset.id, sl?sl.value:""); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   const a=t.dataset.act;
   if(a==="close") closeLayer();
@@ -398,7 +424,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 (async function init(){
   document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; $("#foot").textContent = CONFIG.FOOTER;
   load(); await loadProducts();
-  Object.keys(cart).forEach(id=>{ if(!products.find(p=>p.id===id)) delete cart[id]; });
+  Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; });
   renderChips(); renderGrid(); updateBadge();
   setInterval(refreshLive, 20000);
   // 每秒更新倒數；時間到了自動切換成可購買
