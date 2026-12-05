@@ -452,6 +452,7 @@ function showOrder(o){
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
       <div class="sum"><span>訂單編號</span><b style="color:var(--fg)">${esc(o.orderNo)}</b></div>
+      <div class="sum"><span>訂購人</span><span>${esc(o.name||"—")}</span></div>
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
