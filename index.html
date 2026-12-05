@@ -219,7 +219,16 @@ function countdown(ms){
 }
 
 /* ---- 商品載入 ---- */
+async function fetchLive(){
+  const u = CONFIG.ORDER_API_URL + (CONFIG.ORDER_API_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
+  const r = await fetch(u, {cache:"no-store"});
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error || "fail");
+  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock)}));
+}
 async function loadProducts(){
+  // 優先讀 Apps Script（庫存即時），失敗才退回試算表發布的 CSV
+  if(CONFIG.ORDER_API_URL){ try{ products = await fetchLive(); return; }catch(e){} }
   if(!CONFIG.SHEET_CSV_URL){ products = SAMPLE; $("#notice").hidden=false; $("#notice").textContent="目前顯示範例商品。請依說明設定 SHEET_CSV_URL 與 ORDER_API_URL。"; return; }
   try{
     const r = await fetch(CONFIG.SHEET_CSV_URL, {cache:"no-store"});
@@ -228,6 +237,23 @@ async function loadProducts(){
   }catch(e){
     products = SAMPLE; $("#notice").hidden=false; $("#notice").textContent="商品清單暫時讀取失敗，顯示的是範例商品，請稍後重新整理。";
   }
+}
+/* 每 20 秒背景更新庫存與販售狀態 */
+async function refreshLive(){
+  if(!CONFIG.ORDER_API_URL || document.hidden) return;
+  try{
+    const next = await fetchLive();
+    if(JSON.stringify(next) === JSON.stringify(products)) return;
+    products = next;
+    Object.keys(cart).forEach(id=>{
+      const p = products.find(x=>x.id===id);
+      if(!p) delete cart[id]; else if(cart[id]>p.stock) cart[id]=Math.max(0,p.stock);
+      if(cart[id]===0) delete cart[id];
+    });
+    save(); updateBadge();
+    if(activeCat!=="全部" && !products.some(x=>x.category===activeCat)) activeCat="全部";
+    renderChips(); renderGrid();
+  }catch(e){}
 }
 
 /* ---- 畫面 ---- */
@@ -374,6 +400,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   load(); await loadProducts();
   Object.keys(cart).forEach(id=>{ if(!products.find(p=>p.id===id)) delete cart[id]; });
   renderChips(); renderGrid(); updateBadge();
+  setInterval(refreshLive, 20000);
   // 每秒更新倒數；時間到了自動切換成可購買
   setInterval(()=>{
     const s = products.map(saleState).join();
