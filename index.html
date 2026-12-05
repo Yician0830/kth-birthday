@@ -56,7 +56,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (min-width:720px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
-@media (min-width:980px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
 .thumb{aspect-ratio:9/16;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
 .thumb img{width:100%;height:100%;object-fit:contain;display:block}
@@ -363,6 +362,8 @@ function renderCheckout(){
   openSheet(`<div class="sheet-h"><h3>確認訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="orderForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
+        <div class="f"><label for="fName">姓名</label>
+          <input id="fName" name="name" autocomplete="name" maxlength="40" placeholder="請填寫真實姓名" required></div>
         <div class="f"><label for="fEmail">電子信箱</label>
           <input id="fEmail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
           <p class="hint">訂單確認、匯款資訊與到貨通知都會寄到這個信箱，請確認填寫正確。</p></div>
@@ -380,6 +381,8 @@ function renderCheckout(){
 async function submitOrder(e){
   e.preventDefault();
   const err=$("#err"); err.textContent="";
+  const name = $("#fName").value.trim();
+  if(!name){ err.textContent="請填寫姓名。"; return; }
   const email = $("#fEmail").value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; return; }
   const items = cartItems().map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
@@ -389,7 +392,7 @@ async function submitOrder(e){
   let orderNo = "", res = {};
   try{
     if(!CONFIG.ORDER_API_URL){ throw new Error("未設定 ORDER_API_URL"); }
-    const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({email,items,total})});
+    const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({name,email,items,total})});
     const j = await r.json();
     if(!j.ok) throw new Error(j.error||"下單失敗");
     orderNo = j.orderNo; res = j;
