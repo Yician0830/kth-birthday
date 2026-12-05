@@ -39,7 +39,8 @@ button{cursor:pointer}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
   margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-.bar{max-width:1080px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.acts{display:flex;gap:8px}
+.bar{flex-wrap:wrap;max-width:1080px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font-family:var(--font-display);font-weight:700;font-size:20px;letter-spacing:.02em;margin:0}
 .cart-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:500}
 .cart-btn .n{background:var(--accent);color:var(--accent-fg);border-radius:999px;min-width:22px;height:22px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;padding:0 6px}
@@ -73,6 +74,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .add{border:0;background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:7px 14px;font-weight:700;font-size:14px}
 .add:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
 .opt{margin-top:6px;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 10px;font-size:14px}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid currentColor}
+.pill.ok{color:var(--ok)}
+.pill.warn{color:var(--warn)}
 .when{font-size:12px;color:var(--warn);margin:0;font-variant-numeric:tabular-nums}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
@@ -118,7 +122,8 @@ footer{padding:40px 0 0;color:var(--muted);font-size:13px;text-align:center}
 <body>
 <header class="top"><div class="bar">
   <h1 class="brand" id="brand">金泰亨2026生日周邊</h1>
-  <button class="cart-btn" id="openCart" aria-label="開啟購物車">購物車 <span class="n" id="cartN">0</span></button>
+  <div class="acts"><button class="cart-btn" id="openLookup">查詢訂單</button>
+    <button class="cart-btn" id="openCart" aria-label="開啟購物車">購物車 <span class="n" id="cartN">0</span></button></div>
 </div></header>
 
 <main class="wrap">
@@ -404,14 +409,59 @@ async function submitOrder(e){
     btn.disabled=false; btn.textContent="送出訂單"; return;
   }
   cart = {}; save(); updateBadge();
+  try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
       ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
-      <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。</p></div></div>
+      <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。之後可以用右上角的「查詢訂單」查看付款與出貨狀態。</p></div></div>
     <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
+}
+
+/* ---- 訂單查詢 ---- */
+function renderLookup(msg){
+  let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
+  openSheet(`<div class="sheet-h"><h3>查詢訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
+      <div class="sheet-b">
+        <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off" required></div>
+        <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}" required></div>
+        <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
+      </div>
+      <div class="sheet-f"><button class="btn" id="lBtn" type="submit">查詢</button></div>
+    </form>`);
+  $("#lookForm").onsubmit = doLookup;
+}
+async function doLookup(e){
+  e.preventDefault();
+  const no = $("#lNo").value.trim(), email = $("#lEmail").value.trim(), err = $("#lErr");
+  if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
+  if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
+  const b = $("#lBtn"); b.disabled = true; b.textContent = "查詢中…"; err.textContent = "";
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"lookup", orderNo:no, email})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "查詢失敗");
+    showOrder(j.order);
+  }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = ex.message; }
+}
+function pill(t){ const v = String(t||"—"); return `<span class="pill ${v.startsWith("未")?"warn":"ok"}">${esc(v)}</span>`; }
+function showOrder(o){
+  openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
+      <div class="sum"><span>訂單編號</span><b style="color:var(--fg)">${esc(o.orderNo)}</b></div>
+      <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
+      <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
+      <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
+      <p class="desc">${esc(o.detail)}</p>
+      <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
+      ${o.balance?`<div class="sum"><span>尾款（日後另收）</span><span>${fmt(o.balance)}</span></div>`:""}
+      <div class="sum total"><span>本次匯款金額</span><span>${fmt(o.payNow)}</span></div>
+    </div>
+    <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
 }
 
 /* ---- 事件 ---- */
@@ -423,9 +473,11 @@ document.addEventListener("click", e=>{
   const a=t.dataset.act;
   if(a==="close") closeLayer();
   if(a==="cart") renderCart();
+  if(a==="lookup") renderLookup();
   if(a==="checkout") renderCheckout();
 });
 $("#openCart").onclick = renderCart;
+$("#openLookup").onclick = ()=>renderLookup();
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 
 (async function init(){
