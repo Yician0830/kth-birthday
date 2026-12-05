@@ -58,7 +58,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @media (min-width:720px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
 .card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
 .thumb{aspect-ratio:9/16;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
-.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.thumb img{width:100%;height:auto;display:block}
+.thumb:has(img){aspect-ratio:auto}
+.thumb:has(img) .ph{display:none}
 .thumb .ph{font-family:var(--font-display);font-size:44px;font-weight:700;color:var(--muted)}
 .tag{position:absolute;left:8px;top:8px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px}
 .tag.out{background:var(--danger);color:#fff}
@@ -324,7 +326,7 @@ function add(id,opt){
   if(hasOpts(p) && !opt){ toast("請先選擇款式"); return; }
   const k = keyOf(id,opt), cur = cart[k]||0;
   if(cur+1>stockOf(p,opt)){ toast("已達庫存上限"); return; }
-  cart[k]=cur+1; save(); updateBadge(); toast("已加入購物車");
+  cart[k]=cur+1; save(); updateBadge(); renderCart();
 }
 function setQty(k,q){
   const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
