@@ -147,7 +147,8 @@ const CONFIG = {
   CURRENCY: "NT$",
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
   AFTER_ORDER_NOTE: "商品到貨後，我們會再以 Email 通知你填寫收件資料與運費。",
-  PAYMENT_INFO: "請於 3 天內轉帳至：\n銀行：（請填入）\n帳號：（請填入）\n戶名：（請填入）\n轉帳後請回報帳號末五碼。",
+  PAYMENT_INFO: "請於 1 天內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。",
+  PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
   FOOTER: "有任何訂單問題，請聯絡賣家。"
 };
 
@@ -408,6 +409,7 @@ async function submitOrder(e){
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
+      ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
       <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。</p></div></div>
     <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
 }
