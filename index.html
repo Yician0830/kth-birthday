@@ -48,6 +48,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .intro{padding:28px 0 8px}
 .intro h2{font-size:clamp(26px,6vw,40px);line-height:1.2;margin:0 0 6px;font-weight:900;text-wrap:balance}
 .intro p{margin:0;color:var(--muted);max-width:60ch}
+.tagline{font-size:16px;font-weight:500;color:var(--fg)!important;text-wrap:balance}
 .notice{margin-top:14px;padding:10px 14px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:13px}
 
 .chips{display:flex;gap:8px;overflow-x:auto;padding:16px 0 12px;scrollbar-width:none}
@@ -61,6 +62,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .thumb{aspect-ratio:9/16;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
 .thumb img{width:100%;height:auto;display:block}
 .thumb:has(img){aspect-ratio:auto}
+.thumb .slides{display:flex;width:100%;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.thumb .slides::-webkit-scrollbar{display:none}
+.thumb .slides img{flex:none;scroll-snap-align:start;align-self:center}
+.arr{position:absolute;top:50%;transform:translateY(-50%);border:0;background:rgba(0,0,0,.45);color:#fff;width:30px;height:30px;border-radius:50%;font-size:20px;line-height:1;z-index:2;padding:0}
+.arr.prev{left:6px}.arr.next{right:6px}
+.dots{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;z-index:2;pointer-events:none}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 2px rgba(0,0,0,.5)}
+.dots i.on{background:#fff}
 .thumb:has(img) .ph{display:none}
 .thumb .ph{font-family:var(--font-display);font-size:44px;font-weight:700;color:var(--muted)}
 .tag{position:absolute;left:8px;top:8px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px}
@@ -77,6 +86,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid currentColor}
 .pill.ok{color:var(--ok)}
 .pill.warn{color:var(--warn)}
+.wl{border:0;background:none;color:var(--accent);padding:2px 0;text-align:left;font-size:13px;font-weight:700;text-decoration:underline}
 .when{font-size:12px;color:var(--warn);margin:0;font-variant-numeric:tabular-nums}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
@@ -115,6 +125,7 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .done .no{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:.04em;margin:8px 0}
 .pay{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-size:14px;z-index:40;max-width:calc(100vw - 32px)}
+footer a{color:var(--accent)}
 footer{padding:40px 0 0;color:var(--muted);font-size:13px;text-align:center}
 @media (prefers-reduced-motion:no-preference){.card{transition:transform .15s}.card:hover{transform:translateY(-2px)}}
 </style>
@@ -128,8 +139,7 @@ footer{padding:40px 0 0;color:var(--muted);font-size:13px;text-align:center}
 
 <main class="wrap">
   <section class="intro">
-    <h2 id="heroTitle">所有周邊，一次下單</h2>
-    <p id="heroSub">選好商品加入購物車，填寫收件資料送出訂單，轉帳後我們會依訂單順序出貨。</p>
+    <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
   </section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
@@ -145,17 +155,20 @@ footer{padding:40px 0 0;color:var(--muted);font-size:13px;text-align:center}
 /* ============ 設定區：只需要改這裡 ============ */
 const CONFIG = {
   SHOP_NAME: "金泰亨2026生日周邊",
+  TAGLINE: "2026 金泰亨生日周邊預購，12/10 12:00 開賣",   // 店名下方的說明，留空就不顯示
   // Google 試算表「商品」分頁 → 檔案 → 分享 → 發布到網路 → 選該分頁、格式選 CSV，貼上網址
   SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxJfqIWpbFrGB2E9ayunwo7i8nPfiDA2wJvRu9Equ5eA32Ka8KBpRTFl3_EL9cWYwH6VdGTmPqzGI6/pub?gid=0&single=true&output=csv",
   // Apps Script 部署成網頁應用程式後的網址（結尾是 /exec）
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
+  LOW_STOCK: 10,                 // 庫存剩這個數量以下，就在商品上顯示「只剩 N 個」
   DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
   AFTER_ORDER_NOTE: "商品到貨後，我們會再以 Email 通知你填寫收件資料與運費。",
-  PAYMENT_INFO: "請於 1 天內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。",
+  PAYMENT_INFO: "請於 12/11 23:59 前轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 12/11 23:59 前未匯款並回傳資料，訂單將自動取消。",
   PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
-  FOOTER: "有任何訂單問題，請聯絡賣家。"
+  FOOTER: "有任何訂單問題，歡迎聯絡我：",
+  CONTACT: { ig: "_chen_mm", threads: "_chen_mm", email: "jich6625@gmail.com" }
 };
 
 /* 尚未接上試算表時顯示的範例商品（欄位同試算表） */
@@ -213,6 +226,7 @@ function parseOptions(s){
 function normOpts(a){ return (a||[]).map(o=>({name:o.name, stock:(o.stock===null||o.stock===undefined)?999:Number(o.stock)})); }
 function keyOf(id,opt){ return opt ? id+"||"+opt : id; }
 function splitKey(k){ const i=k.indexOf("||"); return i<0 ? {id:k,opt:""} : {id:k.slice(0,i),opt:k.slice(i+2)}; }
+function imgsOf(p){ return String(p.image||"").split(/[\s|]+/).filter(Boolean); }
 function limitOf(p){ return Number(p.limit)>0 ? Number(p.limit) : CONFIG.DEFAULT_LIMIT; }
 function hasOpts(p){ return p.options && p.options.length>0; }
 function stockOf(p,opt){ if(hasOpts(p)){ const o=p.options.find(x=>x.name===opt); return o?o.stock:0; } return p.stock; }
@@ -295,15 +309,22 @@ function renderGrid(){
     const out = soldOut(p), st = saleState(p), off = out || st!=="live";
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
       : (st==="live" && p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
-    const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":""}</option>`).join("")}</select>` : "";
+    const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":(o.stock<=CONFIG.LOW_STOCK?`（剩 ${o.stock}）`:"")}</option>`).join("")}</select>` : "";
     const lim = limitOf(p), limLine = lim<99 ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : "";
-    const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "";
+    const wl = (st==="live" && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}">有貨通知我</button>` : "";
+    const stockLine = (!hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK) ? `<p class="when">只剩 ${p.stock} 個</p>` : "";
+    const ims = imgsOf(p);
+    const img = ims.length>1
+      ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
+      : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
     return `<article class="card">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
       ${sel}
       ${limLine}
+      ${stockLine}
+      ${wl}
       ${whenLine}
       <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":"加入"}</button></div></div>
     </article>`;
@@ -362,7 +383,7 @@ function renderCart(){
   const sub = subtotal();
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b">${items.map(({k,p,opt,q})=>`<div class="line">
-      <div class="s">${p.image?`<img src="${esc(p.image)}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
+      <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
       <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${fmt(p.price)}</span></div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
@@ -452,7 +473,7 @@ async function doLookup(e){
     showOrder(j.order);
   }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = ex.message; }
 }
-function pill(t){ const v = String(t||"—"); return `<span class="pill ${v.startsWith("未")?"warn":"ok"}">${esc(v)}</span>`; }
+function pill(t){ const v = String(t||"—"); return `<span class="pill ${v.startsWith("未")||v.includes("取消")?"warn":"ok"}">${esc(v)}</span>`; }
 function showOrder(o){
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
@@ -461,6 +482,7 @@ function showOrder(o){
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請前往賣貨便下單，完成尾款與運費。\n下單時請選「尾款」商品，備註欄填寫訂單編號 ${esc(o.orderNo)}。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
       <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
@@ -470,10 +492,47 @@ function showOrder(o){
     <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
 }
 
+/* ---- 有貨通知（候補） ---- */
+function renderWait(id){
+  const p = products.find(x=>x.id===id); if(!p) return;
+  const opts = hasOpts(p) ? p.options.filter(o=>o.stock<=0) : [];
+  let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
+  openSheet(`<div class="sheet-h"><h3>有貨通知我</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <form id="waitForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
+      <div class="sheet-b">
+        <p style="margin:12px 0 4px;font-weight:700">${esc(p.name)}</p>
+        <p class="hint">有人取消訂單、庫存補回時，會寄信到你的信箱通知你。數量有限，先下單先得。</p>
+        ${opts.length?`<div class="f"><label for="wOpt">想候補的款式</label><select id="wOpt">${opts.map(o=>`<option value="${esc(o.name)}">${esc(o.name)}</option>`).join("")}</select></div>`:""}
+        <div class="f"><label for="wEmail">電子信箱</label><input id="wEmail" type="email" inputmode="email" autocomplete="email" value="${esc(last.email||"")}" required></div>
+        <p class="err" id="wErr" role="alert"></p>
+      </div>
+      <div class="sheet-f"><button class="btn" id="wBtn" type="submit">登記通知</button></div>
+    </form>`);
+  $("#waitForm").onsubmit = async e=>{
+    e.preventDefault();
+    const email = $("#wEmail").value.trim(), err = $("#wErr");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent = "請填寫正確的電子信箱。"; return; }
+    if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
+    const b = $("#wBtn"); b.disabled = true; b.textContent = "登記中…"; err.textContent = "";
+    try{
+      const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"waitlist", id, opt:opts.length?$("#wOpt").value:"", email})});
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.error||"登記失敗");
+      try{ const o = JSON.parse(localStorage.getItem("shop_last")||"{}"); o.email = email; localStorage.setItem("shop_last", JSON.stringify(o)); }catch(x){}
+      openSheet(`<div class="sheet-h"><h3>登記完成</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+        <div class="sheet-b"><div class="done"><p style="margin:8px 0;font-weight:700">${esc(j.label||p.name)}</p>
+        <p>${j.already?"你已經登記過了。":"登記成功。"}有貨時會寄信到 ${esc(email)}，若沒收到請檢查垃圾郵件。</p></div></div>
+        <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
+    }catch(ex){ b.disabled = false; b.textContent = "登記通知"; err.textContent = ex.message; }
+  };
+}
+
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
   if(t.classList.contains("chip")){ activeCat=t.dataset.c; renderChips(); renderGrid(); return; }
+  if(t.classList.contains("wl")){ renderWait(t.dataset.id); return; }
+  if(t.classList.contains("arr")){ const sl=t.closest(".thumb").querySelector(".slides"); if(sl) sl.scrollBy({left:Number(t.dataset.dir)*sl.clientWidth,behavior:"smooth"}); return; }
   if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); add(t.dataset.id, sl?sl.value:""); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   const a=t.dataset.act;
@@ -482,12 +541,25 @@ document.addEventListener("click", e=>{
   if(a==="lookup") renderLookup();
   if(a==="checkout") renderCheckout();
 });
+$("#grid").addEventListener("scroll", e=>{
+  const sl = e.target;
+  if(!sl.classList || !sl.classList.contains("slides")) return;
+  const i = Math.round(sl.scrollLeft / sl.clientWidth);
+  sl.parentElement.querySelectorAll(".dots i").forEach((d,j)=>d.classList.toggle("on", j===i));
+}, true);
 $("#openCart").onclick = renderCart;
 $("#openLookup").onclick = ()=>renderLookup();
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 
 (async function init(){
-  document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; $("#foot").textContent = CONFIG.FOOTER;
+  document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; {
+    const c = CONFIG.CONTACT || {}, links = [];
+    if(c.ig) links.push(`<a href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">Instagram @${esc(c.ig)}</a>`);
+    if(c.threads) links.push(`<a href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">Threads @${esc(c.threads)}</a>`);
+    if(c.email) links.push(`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`);
+    $("#foot").innerHTML = `<p style="margin:0 0 6px">${esc(CONFIG.FOOTER)}</p><p style="margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px">${links.join("")}</p>`;
+  }
+  if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
   load(); await loadProducts();
   Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
   renderChips(); renderGrid(); updateBadge();
