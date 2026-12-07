@@ -86,7 +86,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid currentColor}
 .pill.ok{color:var(--ok)}
 .pill.warn{color:var(--warn)}
-.wl{border:0;background:none;color:var(--accent);padding:2px 0;text-align:left;font-size:13px;font-weight:700;text-decoration:underline}
+.wl{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:8px 12px;border:1.5px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-size:14px;font-weight:700;line-height:1.2}
+.wl svg{width:16px;height:16px;flex:none}
+.wl:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.wl:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.okmark{width:48px;height:48px;color:var(--ok);margin:4px auto 0;display:block}
 .when{font-size:12px;color:var(--warn);margin:0;font-variant-numeric:tabular-nums}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
@@ -311,7 +315,7 @@ function renderGrid(){
       : (st==="live" && p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
     const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":(o.stock<=CONFIG.LOW_STOCK?`（剩 ${o.stock}）`:"")}</option>`).join("")}</select>` : "";
     const lim = limitOf(p), limLine = lim<99 ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : "";
-    const wl = (st==="live" && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}">有貨通知我</button>` : "";
+    const wl = (st==="live" && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>有貨通知我</button>` : "";
     const stockLine = (!hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK) ? `<p class="when">只剩 ${p.stock} 個</p>` : "";
     const ims = imgsOf(p);
     const img = ims.length>1
@@ -520,7 +524,7 @@ function renderWait(id){
       if(!j.ok) throw new Error(j.error||"登記失敗");
       try{ const o = JSON.parse(localStorage.getItem("shop_last")||"{}"); o.email = email; localStorage.setItem("shop_last", JSON.stringify(o)); }catch(x){}
       openSheet(`<div class="sheet-h"><h3>登記完成</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-        <div class="sheet-b"><div class="done"><p style="margin:8px 0;font-weight:700">${esc(j.label||p.name)}</p>
+        <div class="sheet-b"><div class="done"><svg class="okmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg><p style="margin:8px 0;font-weight:700">${esc(j.label||p.name)}</p>
         <p>${j.already?"你已經登記過了。":"登記成功。"}有貨時會寄信到 ${esc(email)}，若沒收到請檢查垃圾郵件。</p></div></div>
         <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
     }catch(ex){ b.disabled = false; b.textContent = "登記通知"; err.textContent = ex.message; }
