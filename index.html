@@ -95,6 +95,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .wl:active{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .okmark{width:48px;height:48px;color:var(--ok);margin:4px auto 0;display:block}
 .when{font-size:12px;color:var(--warn);margin:0;font-variant-numeric:tabular-nums}
+.bonus{font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:6px;padding:4px 8px;margin:4px 0 0;overflow-wrap:anywhere}
+.gift{margin-top:12px;padding:12px 14px;border:1.5px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));text-align:left;font-size:14px;overflow-wrap:anywhere}
+.gift b{color:var(--accent);display:block;margin-bottom:2px}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
 /* cart sheet */
@@ -243,7 +246,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他",
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, bonus:o.bonus||""
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -370,6 +373,7 @@ function renderGrid(){
       ${stockLine}
       ${wl}
       ${whenLine}
+      ${bonusLine(p)}
       <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":"加入"}</button></div></div>
     </article>`;
   }).join("");
@@ -379,6 +383,24 @@ function renderGrid(){
     if(o) x.value = o.value;
   });
   lastStates = products.map(saleState).join();
+}
+/* ---- 前 N 名限定贈品 ----
+   商品卡：試算表 bonus 欄（例如「前 30 名加贈限定小卡」）；Apps Script 若另外回傳 bonusLeft（剩餘份數）就一併顯示。
+   訂單：Apps Script 回傳 gifts（陣列）或 gift（文字），代表這筆訂單獲得的贈品。 */
+function bonusLine(p){
+  if(!p.bonus) return "";
+  const left = p.bonusLeft===undefined || p.bonusLeft===null || p.bonusLeft==="" ? null : Number(p.bonusLeft);
+  const tail = left===null ? "" : left>0 ? `（還剩 ${left} 份）` : "（已送完）";
+  return `<p class="bonus">🎁 ${esc(p.bonus)}${tail}</p>`;
+}
+function giftOf(x){
+  if(!x) return "";
+  if(Array.isArray(x.gifts)) return x.gifts.filter(Boolean).join("、");
+  return String(x.gift||x.gifts||"").trim();
+}
+function giftBox(x, title){
+  const g = giftOf(x); if(!g) return "";
+  return `<div class="gift"><b>🎉 ${esc(title||"恭喜！這筆訂單獲得限定贈品")}</b>${esc(g)}<br><span class="hint">贈品會隨商品一起寄出。</span></div>`;
 }
 function cartItems(){
   return Object.entries(cart).map(([k,q])=>{ const {id,opt}=splitKey(k); return {k,opt,p:products.find(x=>x.id===id),q}; }).filter(x=>x.p);
@@ -514,6 +536,7 @@ async function submitOrder(e){
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
+      ${giftBox(res)}
       <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
       ${copyAcctBtn()}
       ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
@@ -593,6 +616,7 @@ function orderBlocks(o){
     + list.map(x=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px">
         <div class="sum" style="align-items:center;gap:8px"><b style="color:var(--fg)">${esc(x.orderNo)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${pill(x.payStatus)}${pill(x.shipStatus)}</span></div>
         <p class="desc">${esc(x.detail)}</p>
+        ${giftOf(x)?`<p class="bonus" style="margin:0">🎁 獲得贈品：${esc(giftOf(x))}</p>`:""}
         ${orderSums(x)}
       </div>`).join("");
 }
@@ -605,6 +629,7 @@ function showOrder(o, email){
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       ${orderBlocks(o)}
