@@ -544,7 +544,7 @@ async function doLookup(e){
     const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"lookup", orderNo:no, email})});
     const j = await r.json();
     if(!j.ok) throw new Error(j.error || "查詢失敗");
-    showOrder(j.order);
+    showOrder(j.order, email);
   }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = ex.message; }
 }
 function pill(t){
@@ -553,7 +553,14 @@ function pill(t){
   const k = /取消/.test(v) ? "mute" : /待取貨/.test(v) ? "warn" : /未付款|未出貨|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
 }
-function showOrder(o){
+function orderNosFor(o, email){ // 這個瀏覽器記錄的、同信箱的所有訂單編號（含目前這筆）
+  const em = String(email||"").trim().toLowerCase(), nos = [];
+  getOrders().forEach(x=>{ if(String(x.email||"").trim().toLowerCase()===em && !nos.includes(x.no)) nos.push(x.no); });
+  if(!nos.includes(o.orderNo)) nos.unshift(o.orderNo);
+  return nos;
+}
+function showOrder(o, email){
+  const nos = orderNosFor(o, email);
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
       <div class="sum"><span>訂單編號</span><b style="color:var(--fg)">${esc(o.orderNo)}</b></div>
@@ -562,7 +569,7 @@ function showOrder(o){
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
-      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號，這筆是 ${esc(o.orderNo)}。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
+      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+"。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）" : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
       <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
@@ -616,6 +623,7 @@ document.addEventListener("click", e=>{
   if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); add(t.dataset.id, sl?sl.value:""); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
+  if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
   const a=t.dataset.act;
   if(a==="close") closeLayer();
