@@ -125,6 +125,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 form .f{display:flex;flex-direction:column;gap:4px;margin:12px 0}
 form label{font-size:13px;font-weight:700}
 form input,form select,form textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px 12px;width:100%}
+.alert{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--danger);border-radius:10px;color:var(--fg);font-size:14px;background:color-mix(in srgb,var(--danger) 8%,var(--surface))}
+.alert b{color:var(--danger);display:block;margin-bottom:4px}
+.alert ul{margin:0 0 6px;padding-left:20px}
 .err{color:var(--danger);font-size:13px;margin:0;min-height:1.2em}
 
 .done{padding:20px 0;text-align:center}
@@ -299,17 +302,27 @@ async function refreshLive(){
     const next = await fetchLive();
     if(JSON.stringify(next) === JSON.stringify(products)) return;
     products = next;
-    Object.keys(cart).forEach(k=>{
-      const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
-      if(!p){ delete cart[k]; return; }
-      const m = Math.min(stockOf(p,opt), limitOf(p));
-      if(cart[k]>m) cart[k]=Math.max(0,m);
-      if(cart[k]===0) delete cart[k];
-    });
-    save(); updateBadge();
+    const notes = reconcileCart();
     if(activeCat!=="全部" && !products.some(x=>x.category===activeCat)) activeCat="全部";
     renderChips(); renderGrid();
+    if(notes.length) toast(notes.length===1 ? notes[0] : `購物車有 ${notes.length} 項商品因庫存變動已調整`);
   }catch(e){}
+}
+/* 依最新庫存調整購物車，回傳變動說明 */
+function reconcileCart(){
+  const notes = [];
+  Object.keys(cart).forEach(k=>{
+    const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
+    const label = p ? p.name+(opt?"｜"+opt:"") : "有一項商品";
+    if(!p){ delete cart[k]; notes.push(`${label}已下架，已從購物車移除`); return; }
+    if(saleState(p)==="ended"){ delete cart[k]; notes.push(`${label}已結束販售，已從購物車移除`); return; }
+    const st = stockOf(p,opt), m = Math.min(st, limitOf(p));
+    if(cart[k]<=m) return;
+    if(m<=0){ delete cart[k]; notes.push(`${label}已售完，已從購物車移除`); }
+    else { cart[k]=m; notes.push(`${label}只剩 ${st} 個，數量已改為 ${m}`); }
+  });
+  save(); updateBadge();
+  return notes;
 }
 
 /* ---- 畫面 ---- */
@@ -388,17 +401,18 @@ function openSheet(inner){
   $("#layer").innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-modal="true">${inner}</div>`;
   $("#scrim").onclick = closeLayer;
 }
-function renderCart(){
+function renderCart(notes){
   const items = cartItems();
+  const box = Array.isArray(notes) && notes.length ? `<div class="alert" role="alert"><b>${esc(notes.title||"庫存有變動，購物車已自動調整")}</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>${items.length?"請確認後再送出一次。":""}</div>` : "";
   if(!items.length){
     openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-      <div class="sheet-b"><p class="empty">購物車還是空的。</p></div>
+      <div class="sheet-b">${box}<p class="empty">購物車${box?"已經":"還是"}空的。</p></div>
       <div class="sheet-f"><button class="btn ghost" data-act="close">繼續逛逛</button></div>`);
     return;
   }
   const sub = subtotal();
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b">${items.map(({k,p,opt,q})=>`<div class="line">
+    <div class="sheet-b">${box}${items.map(({k,p,opt,q})=>`<div class="line">
       <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
       <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${fmt(p.price)}</span></div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
@@ -447,6 +461,16 @@ async function submitOrder(e){
     if(!j.ok) throw new Error(j.error||"下單失敗");
     orderNo = j.orderNo; res = j;
   }catch(ex){
+    // 立刻重抓最新庫存，若購物車有商品賣完或不足，自動調整並告訴買家是哪幾款
+    btn.textContent="確認庫存中…";
+    let notes = [];
+    try{
+      products = await fetchLive();
+      notes = reconcileCart();
+      renderChips(); renderGrid();
+    }catch(x){}
+    if(notes.length){ notes.title = "訂單沒有送出：部分商品庫存不足"; renderCart(notes); return; }
+    if(!$("#err")) return;
     err.textContent = "訂單沒有送出：" + ex.message + "。請稍後再試，購物車內容仍會保留。";
     btn.disabled=false; btn.textContent="送出訂單"; return;
   }
