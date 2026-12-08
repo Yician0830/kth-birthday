@@ -178,8 +178,8 @@ const CONFIG = {
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
   LOW_STOCK: 10,                 // 庫存剩這個數量以下，就在商品上顯示「只剩 N 個」
   DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
-  AFTER_ORDER_NOTE: "商品到貨後，我們會再以 Email 通知你填寫收件資料與運費。",
-  PAYMENT_INFO: "請於 12/11 23:59 前轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 12/11 23:59 前未匯款並回傳資料，訂單將自動取消。",
+  AFTER_ORDER_NOTE: "商品到貨後，我們會以 Email 通知你到賣貨便下單。",
+  PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 下單後 24 小時內未匯款並回傳資料，訂單將自動取消。",
   PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
   FOOTER: "有任何訂單問題，歡迎聯絡我：",
   CONTACT: { ig: "_chen_mm", threads: "_chen_mm", email: "jich6625@gmail.com" }
@@ -454,6 +454,7 @@ async function submitOrder(e){
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
+      <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
@@ -503,6 +504,7 @@ function showOrder(o){
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號，這筆是 ${esc(o.orderNo)}。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
