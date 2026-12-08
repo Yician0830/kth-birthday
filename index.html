@@ -246,7 +246,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他",
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, bonus:o.bonus||""
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, bonus:o.bonus||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty)
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -385,13 +385,14 @@ function renderGrid(){
   lastStates = products.map(saleState).join();
 }
 /* ---- 前 N 名限定贈品 ----
-   商品卡：試算表 bonus 欄（例如「前 30 名加贈限定小卡」）；Apps Script 若另外回傳 bonusLeft（剩餘份數）就一併顯示。
-   訂單：Apps Script 回傳 gifts（陣列）或 gift（文字），代表這筆訂單獲得的贈品。 */
+   商品卡：試算表 bonus 欄（贈品名稱）＋ bonus_qty 欄（剩餘份數，Apps Script 以 bonusLeft 回傳）。
+   訂單：Apps Script 回傳 gift（文字），代表這筆訂單獲得的贈品。 */
 function bonusLine(p){
   if(!p.bonus) return "";
   const left = p.bonusLeft===undefined || p.bonusLeft===null || p.bonusLeft==="" ? null : Number(p.bonusLeft);
-  const tail = left===null ? "" : left>0 ? `（還剩 ${left} 份）` : "（已送完）";
-  return `<p class="bonus">🎁 ${esc(p.bonus)}${tail}</p>`;
+  if(left===null) return `<p class="bonus">🎁 下單加贈：${esc(p.bonus)}</p>`;
+  return left>0 ? `<p class="bonus">🎁 限量加贈：${esc(p.bonus)}<br>送完為止，還剩 ${left} 份</p>`
+    : `<p class="bonus" style="opacity:.6">🎁 限量贈品「${esc(p.bonus)}」已送完</p>`;
 }
 function giftOf(x){
   if(!x) return "";
