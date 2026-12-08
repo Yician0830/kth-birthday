@@ -58,6 +58,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (min-width:720px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}}
+.ohist{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 14px;font-size:14px}
 .card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
 .thumb{aspect-ratio:9/16;background:var(--line);position:relative;display:grid;place-items:center;overflow:hidden}
 .thumb img{width:100%;height:auto;display:block}
@@ -207,6 +208,18 @@ let products = [], cart = {}, activeCat = "全部", lastStates = "";
 /* ---- storage（容錯） ---- */
 function load(){ try{ cart = JSON.parse(localStorage.getItem("shop_cart") || "{}"); }catch(e){ cart = {}; } }
 function save(){ try{ localStorage.setItem("shop_cart", JSON.stringify(cart)); }catch(e){} }
+
+/* ---- 訂單紀錄（這個瀏覽器下過的所有訂單，最新在前；相容舊版只存一筆的 shop_last） ---- */
+function getOrders(){
+  let a = []; try{ a = JSON.parse(localStorage.getItem("shop_orders") || "[]"); }catch(e){}
+  if(!Array.isArray(a)) a = [];
+  try{ const l = JSON.parse(localStorage.getItem("shop_last") || "{}"); if(l.no && !a.some(x=>x.no===l.no)) a.push({no:l.no, email:l.email||"", t:0}); }catch(e){}
+  return a;
+}
+function addOrder(no, email){
+  const a = getOrders().filter(x=>x.no!==no); a.unshift({no, email, t:Date.now()});
+  try{ localStorage.setItem("shop_orders", JSON.stringify(a.slice(0,50))); }catch(e){}
+}
 
 /* ---- CSV ---- */
 function parseCSV(text){
@@ -387,7 +400,10 @@ function add(id,opt){
   const k = keyOf(id,opt), cur = cart[k]||0;
   if(cur+1>limitOf(p)){ toast(`每人限購 ${limitOf(p)} 個`); return; }
   if(cur+1>stockOf(p,opt)){ toast("已達庫存上限"); return; }
-  cart[k]=cur+1; save(); updateBadge(); renderCart();
+  const wasEmpty = cartItems().length===0;
+  cart[k]=cur+1; save(); updateBadge();
+  if(wasEmpty) renderCart();   // 只有購物車第一次放入商品才自動打開
+  else toast(`已加入購物車（共 ${cartItems().reduce((s,x)=>s+x.q,0)} 件）`);
 }
 function setQty(k,q){
   const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
@@ -476,6 +492,7 @@ async function submitOrder(e){
   }
   cart = {}; save(); updateBadge();
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
+  addOrder(orderNo, email);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
@@ -490,9 +507,12 @@ async function submitOrder(e){
 /* ---- 訂單查詢 ---- */
 function renderLookup(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
+  const orders = getOrders();
+  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱查詢。</p>` : "";
   openSheet(`<div class="sheet-h"><h3>查詢訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
+        ${hist}
         <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off" required></div>
         <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}" required></div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
@@ -582,6 +602,7 @@ document.addEventListener("click", e=>{
   if(t.classList.contains("arr")){ const sl=t.closest(".thumb").querySelector(".slides"); if(sl) sl.scrollBy({left:Number(t.dataset.dir)*sl.clientWidth,behavior:"smooth"}); return; }
   if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); add(t.dataset.id, sl?sl.value:""); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
+  if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
   const a=t.dataset.act;
   if(a==="close") closeLayer();
   if(a==="cart") renderCart();
