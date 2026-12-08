@@ -86,6 +86,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid currentColor}
 .pill.ok{color:var(--ok)}
 .pill.warn{color:var(--warn)}
+.pill.bad{color:var(--danger)}
+.pill.mute{color:var(--muted)}
 .wl{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:8px 12px;border:1.5px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-size:14px;font-weight:700;line-height:1.2}
 .wl svg{width:16px;height:16px;flex:none}
 .wl:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -291,6 +293,8 @@ async function loadProducts(){
 /* 每 20 秒背景更新庫存與販售狀態 */
 async function refreshLive(){
   if(!CONFIG.ORDER_API_URL || document.hidden) return;
+  // 還沒開賣、離開賣超過 90 秒時先不讀，減少開賣前大家同時停在頁面上的負擔
+  if(products.length && products.every(p=>saleState(p)==="soon") && Math.min(...products.map(p=>p.start))-Date.now()>90000) return;
   try{
     const next = await fetchLive();
     if(JSON.stringify(next) === JSON.stringify(products)) return;
@@ -485,7 +489,12 @@ async function doLookup(e){
     showOrder(j.order);
   }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = ex.message; }
 }
-function pill(t){ const v = String(t||"—"); return `<span class="pill ${v.startsWith("未")||v.includes("取消")?"warn":"ok"}">${esc(v)}</span>`; }
+function pill(t){
+  const v = String(t||"—");
+  // 灰色：已取消；橘色：待取貨；紅色：需要買家處理；綠色：已付款、已出貨等完成狀態；其餘用橘色
+  const k = /取消/.test(v) ? "mute" : /待取貨/.test(v) ? "warn" : /未付款|未出貨|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成/.test(v) ? "ok" : "warn";
+  return `<span class="pill ${k}">${esc(v)}</span>`;
+}
 function showOrder(o){
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
@@ -579,7 +588,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   load(); await loadProducts();
   Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
   renderChips(); renderGrid(); updateBadge();
-  setInterval(refreshLive, 20000);
+  (function tick(){ setTimeout(async()=>{ await refreshLive(); tick(); }, 35000 + Math.random()*25000); })(); // 每 35～60 秒（錯開時間）更新庫存
   // 每秒更新倒數；時間到了自動切換成可購買
   setInterval(()=>{
     const s = products.map(saleState).join();
