@@ -494,7 +494,7 @@ function showOrder(o){
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
-      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請前往賣貨便下單，完成尾款與運費。\n下單時請選「尾款」商品，備註欄填寫訂單編號 ${esc(o.orderNo)}。\n若你有多筆訂單，請只下一張，備註填所有訂單編號，尾款買 1 個就好。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
+      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號，這筆是 ${esc(o.orderNo)}。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
       <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
