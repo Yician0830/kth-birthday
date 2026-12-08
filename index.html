@@ -129,8 +129,16 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .done .no{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:.04em;margin:8px 0}
 .pay{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-size:14px;z-index:40;max-width:calc(100vw - 32px)}
-footer a{color:var(--accent)}
-footer{padding:40px 0 0;color:var(--muted);font-size:13px;text-align:center}
+footer{padding:40px 0 0;text-align:center}
+.ct-title{margin:0 0 12px;color:var(--muted);font-size:14px}
+.ct-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.ct{display:inline-flex;align-items:center;gap:10px;padding:10px 18px 10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg);text-decoration:none;text-align:left;min-width:0;max-width:100%}
+.ct svg{width:20px;height:20px;flex:none;color:var(--accent)}
+.ct span{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.ct b{font-size:13px;font-weight:700}
+.ct i{font-style:normal;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.ct:hover{border-color:var(--accent)}
+.ct:active{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 @media (prefers-reduced-motion:no-preference){.card{transition:transform .15s}.card:hover{transform:translateY(-2px)}}
 </style>
 </head>
@@ -486,7 +494,7 @@ function showOrder(o){
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
-      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請前往賣貨便下單，完成尾款與運費。\n下單時請選「尾款」商品，備註欄填寫訂單編號 ${esc(o.orderNo)}。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
+      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請前往賣貨便下單，完成尾款與運費。\n下單時請選「尾款」商品，備註欄填寫訂單編號 ${esc(o.orderNo)}。\n若你有多筆訂單，請只下一張，備註填所有訂單編號，尾款買 1 個就好。</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
       <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
@@ -558,10 +566,14 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 (async function init(){
   document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; {
     const c = CONFIG.CONTACT || {}, links = [];
-    if(c.ig) links.push(`<a href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">Instagram @${esc(c.ig)}</a>`);
-    if(c.threads) links.push(`<a href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">Threads @${esc(c.threads)}</a>`);
-    if(c.email) links.push(`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`);
-    $("#foot").innerHTML = `<p style="margin:0 0 6px">${esc(CONFIG.FOOTER)}</p><p style="margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px">${links.join("")}</p>`;
+    const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const IG = ico('<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>');
+    const TH = ico('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>');
+    const ML = ico('<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
+    if(c.ig) links.push(`<a class="ct" href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">${IG}<span><b>Instagram</b><i>@${esc(c.ig)}</i></span></a>`);
+    if(c.threads) links.push(`<a class="ct" href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">${TH}<span><b>Threads</b><i>@${esc(c.threads)}</i></span></a>`);
+    if(c.email) links.push(`<a class="ct" href="mailto:${esc(c.email)}">${ML}<span><b>Email</b><i>${esc(c.email)}</i></span></a>`);
+    $("#foot").innerHTML = `<p class="ct-title">${esc(CONFIG.FOOTER)}</p><div class="ct-row">${links.join("")}</div>`;
   }
   if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
   load(); await loadProducts();
