@@ -180,7 +180,8 @@ const CONFIG = {
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
-  LOW_STOCK: 10,                 // 庫存剩這個數量以下，就在商品上顯示「只剩 N 個」
+  SHOW_STOCK: false,             // 是否顯示剩餘數量：false＝不顯示（只顯示「售完」）；true＝庫存剩 LOW_STOCK 以下時顯示「只剩 N 個」
+  LOW_STOCK: 10,                 // 只有 SHOW_STOCK 為 true 時才有作用
   DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
   AFTER_ORDER_NOTE: "商品到貨後，我們會以 Email 通知你到賣貨便下單。",
   PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 下單後 24 小時內未匯款並回傳資料，訂單將自動取消。",
@@ -333,7 +334,7 @@ function reconcileCart(){
     const st = stockOf(p,opt), m = Math.min(st, limitOf(p));
     if(cart[k]<=m) return;
     if(m<=0){ delete cart[k]; notes.push(`${label}已售完，已從購物車移除`); }
-    else { cart[k]=m; notes.push(`${label}只剩 ${st} 個，數量已改為 ${m}`); }
+    else { cart[k]=m; notes.push(CONFIG.SHOW_STOCK ? `${label}只剩 ${st} 個，數量已改為 ${m}` : `${label}庫存不足，數量已改為 ${m}`); }
   });
   save(); updateBadge();
   return notes;
@@ -352,10 +353,10 @@ function renderGrid(){
     const out = soldOut(p), st = saleState(p), off = out || st!=="live";
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
       : (st==="live" && p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
-    const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":(o.stock<=CONFIG.LOW_STOCK?`（剩 ${o.stock}）`:"")}</option>`).join("")}</select>` : "";
+    const sel = hasOpts(p) ? `<select class="opt" id="opt-${esc(p.id)}" data-id="${esc(p.id)}" aria-label="選擇款式">${p.options.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${o.stock<=0?"（售完）":(CONFIG.SHOW_STOCK && o.stock<=CONFIG.LOW_STOCK?`（剩 ${o.stock}）`:"")}</option>`).join("")}</select>` : "";
     const lim = limitOf(p), limLine = lim<99 ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : "";
     const wl = (st==="live" && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>有貨通知我</button>` : "";
-    const stockLine = (!hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK) ? `<p class="when">只剩 ${p.stock} 個</p>` : "";
+    const stockLine = (CONFIG.SHOW_STOCK && !hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK) ? `<p class="when">只剩 ${p.stock} 個</p>` : "";
     const ims = imgsOf(p);
     const img = ims.length>1
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
@@ -574,6 +575,27 @@ function orderNosFor(o, email){ // 同信箱的所有訂單編號（含目前這
   if(!nos.includes(o.orderNo)) nos.unshift(o.orderNo);
   return {nos, fromServer:false};
 }
+function orderSums(x){
+  return `<div class="sum"><span>商品總額</span><span>${fmt(x.total)}</span></div>
+      ${x.balance?`<div class="sum"><span>尾款（日後另收）</span><span>${fmt(x.balance)}</span></div>`:""}
+      <div class="sum total"><span>本次匯款金額</span><span>${fmt(x.payNow)}</span></div>`;
+}
+// 同信箱有多筆（未取消）訂單時，每一筆都列出明細與金額；只有一筆就維持原樣
+function orderBlocks(o){
+  const list = Array.isArray(o.orders) ? o.orders.slice() : [];
+  if(list.length && !list.some(x=>x.orderNo===o.orderNo)) list.unshift(o);
+  if(list.length<=1){
+    return `<p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
+      <p class="desc">${esc(o.detail)}</p>
+      ${orderSums(o)}`;
+  }
+  return `<p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">你的所有訂單明細（共 ${list.length} 筆）</p>`
+    + list.map(x=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px">
+        <div class="sum" style="align-items:center;gap:8px"><b style="color:var(--fg)">${esc(x.orderNo)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${pill(x.payStatus)}${pill(x.shipStatus)}</span></div>
+        <p class="desc">${esc(x.detail)}</p>
+        ${orderSums(x)}
+      </div>`).join("");
+}
 function showOrder(o, email){
   const nl = orderNosFor(o, email), nos = nl.nos;
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
@@ -585,11 +607,7 @@ function showOrder(o, email){
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
-      <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
-      <p class="desc">${esc(o.detail)}</p>
-      <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
-      ${o.balance?`<div class="sum"><span>尾款（日後另收）</span><span>${fmt(o.balance)}</span></div>`:""}
-      <div class="sum total"><span>本次匯款金額</span><span>${fmt(o.payNow)}</span></div>
+      ${orderBlocks(o)}
     </div>
     <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
 }
