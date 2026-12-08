@@ -535,7 +535,8 @@ async function submitOrder(e){
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
-      <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:(CONFIG.BALANCE?"（尾款已在你先前的訂單扣除，這筆全額匯款）":"")}</div>
+      <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
+      ${!res.balance && CONFIG.BALANCE ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       ${giftBox(res)}
       <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
