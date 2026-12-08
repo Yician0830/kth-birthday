@@ -392,6 +392,8 @@ function breakdown(sub){
     + (t.bal?`<p class="hint">尾款 ${fmt(t.bal)} 不包含在這次匯款內，到貨時會另外通知收取。</p>`:"");
 }
 function updateBadge(){ $("#cartN").textContent = cartItems().reduce((s,x)=>s+x.q,0); }
+// 伺服器忙碌或連線失敗時，瀏覽器丟出的是英文技術訊息（例如 Failed to fetch）；統一換成買家看得懂的中文
+function friendlyErr(m, fallback){ m = String(m||""); return /[\u4e00-\u9fff]/.test(m) ? m : (fallback || "目前下單人數很多，請稍後再按一次送出"); }
 function copyAcctBtn(){
   return CONFIG.PAYMENT_ACCOUNT ? `<button class="btn ghost" type="button" data-copy="acct" style="margin-top:8px">複製匯款帳號</button>` : "";
 }
@@ -499,7 +501,8 @@ async function submitOrder(e){
     }catch(x){}
     if(notes.length){ notes.title = "訂單沒有送出：部分商品庫存不足"; renderCart(notes); return; }
     if(!$("#err")) return;
-    err.textContent = "訂單沒有送出：" + ex.message + "。請稍後再試，購物車內容仍會保留。";
+    const fm = friendlyErr(ex.message);
+    err.textContent = "訂單沒有送出：" + fm + "。" + (/請稍後/.test(fm) ? "" : "請稍後再試，") + "購物車內容仍會保留。";
     btn.disabled=false; btn.textContent="送出訂單"; return;
   }
   cart = {}; save(); updateBadge();
@@ -544,8 +547,9 @@ async function doLookup(e){
     const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"lookup", orderNo:no, email})});
     const j = await r.json();
     if(!j.ok) throw new Error(j.error || "查詢失敗");
+    mergeOrders(j.order, email);
     showOrder(j.order, email);
-  }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = ex.message; }
+  }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = friendlyErr(ex.message, "目前查詢人數很多，請稍後再試一次"); }
 }
 function pill(t){
   const v = String(t||"—");
@@ -553,14 +557,25 @@ function pill(t){
   const k = /取消/.test(v) ? "mute" : /待取貨/.test(v) ? "warn" : /未付款|未出貨|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
 }
-function orderNosFor(o, email){ // 這個瀏覽器記錄的、同信箱的所有訂單編號（含目前這筆）
+function mergeOrders(o, email){ // 查詢成功時，把伺服器回傳的同信箱訂單併入這個瀏覽器的紀錄（換手機也能找回其他筆）
+  const have = getOrders(), seen = new Set(have.map(x=>x.no)), add = [];
+  [o.orderNo].concat(Array.isArray(o.siblings) ? o.siblings : []).forEach(n=>{ if(n && !seen.has(n)){ seen.add(n); add.push({no:n, email, t:0}); } });
+  if(!add.length) return;
+  try{ localStorage.setItem("shop_orders", JSON.stringify(have.concat(add).slice(0,50))); }catch(e){}
+  try{ if(!localStorage.getItem("shop_last")) localStorage.setItem("shop_last", JSON.stringify({no:o.orderNo, email})); }catch(e){}
+}
+function orderNosFor(o, email){ // 同信箱的所有訂單編號（含目前這筆）；伺服器有回傳（已排除取消）就以它為準，否則用這個瀏覽器的紀錄
+  if(Array.isArray(o.siblings) && o.siblings.length){
+    const nos = o.siblings.slice(); if(!nos.includes(o.orderNo)) nos.unshift(o.orderNo);
+    return {nos, fromServer:true};
+  }
   const em = String(email||"").trim().toLowerCase(), nos = [];
   getOrders().forEach(x=>{ if(String(x.email||"").trim().toLowerCase()===em && !nos.includes(x.no)) nos.push(x.no); });
   if(!nos.includes(o.orderNo)) nos.unshift(o.orderNo);
-  return nos;
+  return {nos, fromServer:false};
 }
 function showOrder(o, email){
-  const nos = orderNosFor(o, email);
+  const nl = orderNosFor(o, email), nos = nl.nos;
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
       <div class="sum"><span>訂單編號</span><b style="color:var(--fg)">${esc(o.orderNo)}</b></div>
@@ -569,7 +584,7 @@ function showOrder(o, email){
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
-      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+"。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）" : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
+      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       <p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
       <p class="desc">${esc(o.detail)}</p>
       <div class="sum"><span>商品總額</span><span>${fmt(o.total)}</span></div>
@@ -610,7 +625,7 @@ function renderWait(id){
         <div class="sheet-b"><div class="done"><svg class="okmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg><p style="margin:8px 0;font-weight:700">${esc(j.label||p.name)}</p>
         <p>${j.already?"你已經登記過了。":"登記成功。"}有貨時會寄信到 ${esc(email)}，若沒收到請檢查垃圾郵件。</p></div></div>
         <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
-    }catch(ex){ b.disabled = false; b.textContent = "登記通知"; err.textContent = ex.message; }
+    }catch(ex){ b.disabled = false; b.textContent = "登記通知"; err.textContent = friendlyErr(ex.message, "目前人數很多，請稍後再試一次"); }
   };
 }
 
