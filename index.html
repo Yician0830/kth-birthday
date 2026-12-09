@@ -138,6 +138,25 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .done .no{font-family:var(--font-display);font-size:26px;font-weight:700;letter-spacing:.04em;margin:8px 0}
 .pay{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:14px;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:999px;font-size:14px;z-index:40;max-width:calc(100vw - 32px)}
+/* 排隊入場 */
+.queue{position:fixed;inset:0;z-index:30;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);display:grid;place-items:center;padding:24px}
+.qbox{width:100%;max-width:380px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 22px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.qbox h3{margin:0 0 6px;font-size:20px}
+.qbox p{margin:0;color:var(--muted);font-size:14px}
+.qtrack{position:relative;height:44px;margin:22px 0 8px;display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.qtrack::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--line);transform:translateY(-50%)}
+.qtrack i{position:relative;width:14px;height:14px;border-radius:50%;background:var(--line);animation:qwave 1.5s ease-in-out infinite}
+.qtrack i:nth-child(2){animation-delay:.15s}.qtrack i:nth-child(3){animation-delay:.3s}
+.qtrack i:nth-child(4){animation-delay:.45s}.qtrack i:nth-child(5){animation-delay:.6s}
+.qtrack i:nth-child(6){animation-delay:.75s}.qtrack i:nth-child(7){animation-delay:.9s}
+.qtrack b{position:absolute;right:0;top:50%;transform:translateY(-50%);width:30px;height:38px;border:2px solid var(--accent);border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+@keyframes qwave{0%,100%{background:var(--line);transform:scale(1)}40%{background:var(--accent);transform:scale(1.5)}}
+.qbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px 0 12px;position:relative}
+.qbar::after{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:99px;background:var(--accent);animation:qslide 1.4s ease-in-out infinite}
+@keyframes qslide{0%{left:-40%}100%{left:100%}}
+.qmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 0 4px!important}
+.qwarn{color:var(--danger)!important;font-weight:700;margin-top:10px!important}
+@media (prefers-reduced-motion:reduce){.qtrack i,.qbar::after{animation:none}.qbar::after{left:0;width:100%;opacity:.5}}
 footer{padding:40px 0 0;text-align:center}
 .ct-title{margin:0 0 12px;color:var(--muted);font-size:14px}
 .ct-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
@@ -496,6 +515,51 @@ function renderCheckout(){
     </form>`);
   $("#orderForm").onsubmit = submitOrder;
 }
+/* ---- 排隊入場：伺服器忙碌（逾時、連線失敗、回「人數很多」）時，顯示排隊畫面並自動重試，購物車保留 ---- */
+const QUEUE_MAX_TRIES = 40;   // 最多重試次數（每次間隔約 3～6 秒，約 2～4 分鐘）
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const isBusyErr = m => { m = String(m||""); return !/[\u4e00-\u9fff]/.test(m) || /人數|忙碌|繁忙|逾時|稍後/.test(m); };
+async function postOrder(payload){
+  const ac = new AbortController(), t = setTimeout(()=>ac.abort(), 25000);
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),signal:ac.signal});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error||"下單失敗");
+    return j;
+  }finally{ clearTimeout(t); }
+}
+function showQueue(state){
+  let q = $("#queue");
+  if(!q){
+    q = document.createElement("div"); q.id = "queue"; q.className = "queue"; q.setAttribute("role","alertdialog"); q.setAttribute("aria-live","polite");
+    q.innerHTML = `<div class="qbox"><h3>排隊入場中</h3><p>目前下單人數很多，系統會自動幫你重新送出訂單</p>
+      <div class="qtrack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="qbar" aria-hidden="true"></div>
+      <p class="qmeta" id="qMeta"></p>
+      <p class="qwarn">請勿關閉或重新整理此頁面</p>
+      <button class="btn ghost" id="qCancel" type="button" style="margin-top:16px">取消排隊</button></div>`;
+    document.body.appendChild(q);
+    $("#qCancel").onclick = ()=>{ state.cancelled = true; };
+  }
+  $("#qMeta").textContent = `已等待 ${Math.floor((Date.now()-state.t0)/1000)} 秒・第 ${state.n} 次嘗試`;
+}
+async function postOrderQueued(payload){
+  try{ return await postOrder(payload); }catch(ex){ if(!isBusyErr(ex.message)) throw ex; }
+  const state = {t0:Date.now(), n:1, cancelled:false};
+  showQueue(state);
+  const tick = setInterval(()=>showQueue(state), 1000);
+  try{
+    while(state.n < QUEUE_MAX_TRIES){
+      const wait = 3000 + Math.random()*3000, end = Date.now()+wait;
+      while(Date.now()<end){ if(state.cancelled) throw new Error("已取消排隊"); await sleep(250); }
+      state.n++; showQueue(state);
+      try{ return await postOrder(payload); }catch(ex){ if(!isBusyErr(ex.message)) throw ex; }
+    }
+    throw new Error("目前人數仍然很多，排隊逾時");
+  }finally{
+    clearInterval(tick); const q = $("#queue"); if(q) q.remove();
+  }
+}
 async function submitOrder(e){
   e.preventDefault();
   const err=$("#err"); err.textContent="";
@@ -510,9 +574,8 @@ async function submitOrder(e){
   let orderNo = "", res = {};
   try{
     if(!CONFIG.ORDER_API_URL){ throw new Error("未設定 ORDER_API_URL"); }
-    const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({name,email,items,total})});
-    const j = await r.json();
-    if(!j.ok) throw new Error(j.error||"下單失敗");
+    const reqId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2);
+    const j = await postOrderQueued({name,email,items,total,reqId});
     orderNo = j.orderNo; res = j;
   }catch(ex){
     // 立刻重抓最新庫存，若購物車有商品賣完或不足，自動調整並告訴買家是哪幾款
