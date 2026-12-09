@@ -524,7 +524,7 @@ const QUEUE_MAX_TRIES = 40;   // 最多重試次數（每次間隔約 3～6 秒�
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 const isBusyErr = m => { m = String(m||""); return !/[\u4e00-\u9fff]/.test(m) || /人數|忙碌|繁忙|逾時|稍後/.test(m); };
 async function postOrder(payload){
-  const ac = new AbortController(), t = setTimeout(()=>ac.abort(), 25000);
+  const ac = new AbortController(), t = setTimeout(()=>ac.abort(), 95000); // 伺服器最多等鎖 90 秒，網頁要比它久，避免放棄後伺服器才寫入訂單
   try{
     const r = await fetch(CONFIG.ORDER_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),signal:ac.signal});
     const j = await r.json();
@@ -548,20 +548,26 @@ function showQueue(state){
   $("#qMeta").textContent = `正在重新送出訂單…・已等待 ${Math.floor((Date.now()-state.t0)/1000)} 秒`;
 }
 async function postOrderQueued(payload){
-  try{ return await postOrder(payload); }catch(ex){ if(!isBusyErr(ex.message)) throw ex; }
-  const state = {t0:Date.now(), n:1, cancelled:false};
-  showQueue(state);
-  const tick = setInterval(()=>showQueue(state), 1000);
+  const state = {t0:Date.now(), n:0, cancelled:false};
+  // 第一次送出超過 6 秒還沒回應，就先顯示排隊畫面（伺服器正在排隊處理）
+  const showT = setTimeout(()=>showQueue(state), 6000);
+  const tick = setInterval(()=>{ if($("#queue")) showQueue(state); }, 1000);
   try{
     while(state.n < QUEUE_MAX_TRIES){
-      const wait = 3000 + Math.random()*3000, end = Date.now()+wait;
-      while(Date.now()<end){ if(state.cancelled) throw new Error("已取消排隊"); await sleep(250); }
-      state.n++; showQueue(state);
-      try{ return await postOrder(payload); }catch(ex){ if(!isBusyErr(ex.message)) throw ex; }
+      state.n++;
+      try{ return await postOrder(payload); }
+      catch(ex){
+        // 重送時被擋「已經購買過」，代表前一次其實已成功寫入，只是回應沒傳回來
+        if(state.n>1 && /已經購買過/.test(ex.message)) throw new Error("你的訂單可能已經送出成功了，請按右上角「查詢訂單」確認，先不要重複下單");
+        if(!isBusyErr(ex.message)) throw ex;
+      }
+      showQueue(state);
+      const end = Date.now() + 3000 + Math.random()*3000;
+      while(Date.now()<end){ if(state.cancelled) throw new Error("已取消排隊，若稍後沒有收到確認信，請按「查詢訂單」確認有沒有成功"); await sleep(250); }
     }
     throw new Error("目前人數仍然很多，排隊逾時");
   }finally{
-    clearInterval(tick); const q = $("#queue"); if(q) q.remove();
+    clearTimeout(showT); clearInterval(tick); const q = $("#queue"); if(q) q.remove();
   }
 }
 async function submitOrder(e){
