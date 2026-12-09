@@ -143,20 +143,24 @@ form input,form select,form textarea{border:1px solid var(--line);background:var
 .qbox{width:100%;max-width:380px;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 22px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
 .qbox h3{margin:0 0 6px;font-size:20px}
 .qbox p{margin:0;color:var(--muted);font-size:14px}
-.qtrack{position:relative;height:44px;margin:22px 0 8px;display:flex;align-items:center;justify-content:space-between;padding:0 4px}
-.qtrack::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--line);transform:translateY(-50%)}
-.qtrack i{position:relative;width:14px;height:14px;border-radius:50%;background:var(--line);animation:qwave 1.5s ease-in-out infinite}
-.qtrack i:nth-child(2){animation-delay:.15s}.qtrack i:nth-child(3){animation-delay:.3s}
-.qtrack i:nth-child(4){animation-delay:.45s}.qtrack i:nth-child(5){animation-delay:.6s}
-.qtrack i:nth-child(6){animation-delay:.75s}.qtrack i:nth-child(7){animation-delay:.9s}
-.qtrack b{position:absolute;right:0;top:50%;transform:translateY(-50%);width:30px;height:38px;border:2px solid var(--accent);border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--accent) 12%,transparent)}
-@keyframes qwave{0%,100%{background:var(--line);transform:scale(1)}40%{background:var(--accent);transform:scale(1.5)}}
+.qtrack{position:relative;height:64px;margin:22px 0 8px;overflow:hidden}
+.qtrack::before{content:"";position:absolute;left:0;right:0;bottom:6px;height:2px;background:var(--line)}
+.qtrack .door{position:absolute;right:6px;bottom:8px;width:34px;height:52px;border:2px solid var(--accent);border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--accent) 12%,transparent);animation:qdoor 2.4s ease-in-out infinite}
+.qtrack .door::after{content:"";position:absolute;right:5px;top:26px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.qtrack .qp{position:absolute;left:0;bottom:8px;width:16px;height:30px;opacity:0;animation:qwalk 4.8s linear infinite}
+.qtrack .qp::before{content:"";position:absolute;left:3px;top:0;width:10px;height:10px;border-radius:50%;background:var(--fg)}
+.qtrack .qp::after{content:"";position:absolute;left:0;top:12px;width:16px;height:18px;border-radius:8px 8px 2px 2px;background:var(--muted);transform-origin:bottom center;animation:qbob .5s ease-in-out infinite}
+.qtrack .qp:nth-child(2){animation-delay:1.6s}.qtrack .qp:nth-child(3){animation-delay:3.2s}
+.qtrack .qp:nth-child(2)::after{background:var(--accent)}
+@keyframes qwalk{0%{left:0;opacity:0}8%{opacity:1}78%{left:calc(100% - 64px);opacity:1}88%{left:calc(100% - 50px);opacity:0}100%{left:calc(100% - 50px);opacity:0}}
+@keyframes qbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes qdoor{0%,70%,100%{background:color-mix(in srgb,var(--accent) 12%,transparent)}82%{background:color-mix(in srgb,var(--accent) 40%,transparent)}}
 .qbar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px 0 12px;position:relative}
 .qbar::after{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:99px;background:var(--accent);animation:qslide 1.4s ease-in-out infinite}
 @keyframes qslide{0%{left:-40%}100%{left:100%}}
 .qmeta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 0 4px!important}
 .qwarn{color:var(--danger)!important;font-weight:700;margin-top:10px!important}
-@media (prefers-reduced-motion:reduce){.qtrack i,.qbar::after{animation:none}.qbar::after{left:0;width:100%;opacity:.5}}
+@media (prefers-reduced-motion:reduce){.qtrack .qp,.qtrack .qp::after,.qtrack .door,.qbar::after{animation:none}.qtrack .qp{opacity:1;left:30%}.qtrack .qp:nth-child(2){left:15%}.qtrack .qp:nth-child(3){left:0}.qbar::after{left:0;width:100%;opacity:.5}}
 footer{padding:40px 0 0;text-align:center}
 .ct-title{margin:0 0 12px;color:var(--muted);font-size:14px}
 .ct-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
@@ -533,7 +537,7 @@ function showQueue(state){
   if(!q){
     q = document.createElement("div"); q.id = "queue"; q.className = "queue"; q.setAttribute("role","alertdialog"); q.setAttribute("aria-live","polite");
     q.innerHTML = `<div class="qbox"><h3>排隊入場中</h3><p>目前下單人數很多，系統會自動幫你重新送出訂單</p>
-      <div class="qtrack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="qtrack" aria-hidden="true"><span class="qp"></span><span class="qp"></span><span class="qp"></span><span class="door"></span></div>
       <div class="qbar" aria-hidden="true"></div>
       <p class="qmeta" id="qMeta"></p>
       <p class="qwarn">請勿關閉或重新整理此頁面</p>
@@ -541,7 +545,7 @@ function showQueue(state){
     document.body.appendChild(q);
     $("#qCancel").onclick = ()=>{ state.cancelled = true; };
   }
-  $("#qMeta").textContent = `已等待 ${Math.floor((Date.now()-state.t0)/1000)} 秒・第 ${state.n} 次嘗試`;
+  $("#qMeta").textContent = `正在重新送出訂單…・已等待 ${Math.floor((Date.now()-state.t0)/1000)} 秒`;
 }
 async function postOrderQueued(payload){
   try{ return await postOrder(payload); }catch(ex){ if(!isBusyErr(ex.message)) throw ex; }
