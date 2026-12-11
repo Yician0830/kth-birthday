@@ -738,6 +738,10 @@ function dueRow(x){
   if(!due) return "";
   return `<div class="sum" style="color:var(--danger);font-weight:700"><span>付款截止時間</span><span style="text-align:right">${when(due)}<br>${due>Date.now() ? `剩 <span class="cd" data-t="${due}">${countdown(due)}</span>` : "已超過，匯款前請先聯絡我們"}</span></div>`;
 }
+// 賣家在試算表「賣家備註」欄寫的內容
+function noteBox(x){
+  return x.sellerNote ? `<div class="pay" style="margin-top:8px"><b>賣家備註</b>\n${esc(x.sellerNote)}</div>` : "";
+}
 function orderSums(x){
   return `<div class="sum"><span>商品總額</span><span>${fmt(x.total)}</span></div>
       ${x.balance?`<div class="sum"><span>尾款（日後另收）</span><span>${fmt(x.balance)}</span></div>`:""}
@@ -759,6 +763,7 @@ function orderBlocks(o){
         ${giftOf(x)?`<p class="bonus" style="margin:0">🎁 獲得贈品：${esc(giftOf(x))}</p>`:""}
         ${orderSums(x)}
         ${dueRow(x)}
+        ${noteBox(x)}
       </div>`).join("");
 }
 function showOrder(o, email){
@@ -771,6 +776,7 @@ function showOrder(o, email){
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       ${dueRow(o)}
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
