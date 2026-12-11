@@ -220,6 +220,8 @@ const CONFIG = {
   LOW_STOCK: 10,                 // 只有 SHOW_STOCK 為 true 時才有作用
   DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
   PAY_HOURS: 24,                 // 下單後幾小時內要匯款（請與下方 PAYMENT_INFO 的說明一致）
+  NEW_RULE_FROM: "2026-12-11 11:30",  // 這個時間起下的訂單改用 NEW_PAY_HOURS（請和 Apps Script 一致）
+  NEW_PAY_HOURS: 1,
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
   AFTER_ORDER_NOTE: "商品到貨後，我們會以 Email 通知你到賣貨便下單。",
   PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 下單後 24 小時內未匯款並回傳資料，訂單將自動取消。",
@@ -261,6 +263,11 @@ function addOrder(no, email){
   try{ localStorage.setItem("shop_orders", JSON.stringify(a.slice(0,50))); }catch(e){}
 }
 
+/* ---- 依下單時間決定付款期限 ---- */
+const payHours = t => t >= parseTime(CONFIG.NEW_RULE_FROM) ? CONFIG.NEW_PAY_HOURS : CONFIG.PAY_HOURS;
+const dueFrom = t => t + payHours(t)*3600e3;
+const payInfo = t => CONFIG.PAYMENT_INFO.replace(/\d+ 小時/g, payHours(t||0) + " 小時");
+
 /* ---- 付款期限提醒：只在伺服器確認「未付款」且快到期時顯示 ---- */
 let dueList = [];   // [{no,email,due}]
 const isUnpaid = o => /未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""));
@@ -276,7 +283,7 @@ function orderTime(s){
 }
 function dueOf(o){
   const t = orderTime(o.time) || (getOrders().find(x=>x.no===o.orderNo)||{}).t || 0;
-  return t ? t + CONFIG.PAY_HOURS*3600e3 : 0;
+  return t ? dueFrom(t) : 0;
 }
 const isSoon = due => due > Date.now() && due - Date.now() <= CONFIG.PAY_REMIND_HOURS*3600e3;
 function renderRemind(){
@@ -302,7 +309,7 @@ async function lookupOrder(orderNo, email){
 // 只查快到期的訂單，避免增加伺服器負擔
 async function checkDue(){
   if(!CONFIG.ORDER_API_URL || document.hidden) return;
-  const list = getOrders().filter(x=>x.email && x.t && isSoon(x.t + CONFIG.PAY_HOURS*3600e3)).slice(0,5);
+  const list = getOrders().filter(x=>x.email && x.t && isSoon(dueFrom(x.t))).slice(0,5);
   for(const x of list){ try{ noteDue(await lookupOrder(x.no, x.email), x.email); }catch(e){} }
 }
 async function viewDue(no, email){
@@ -574,6 +581,7 @@ function renderCheckout(){
       </div>
       <div class="sheet-f">
         ${breakdown(subtotal())}
+        <p class="hint" style="color:var(--danger);font-weight:700">請於下單後 ${payHours(Date.now())} 小時內完成匯款並回報，逾期訂單將取消。</p>
         <p class="hint">${esc(CONFIG.AFTER_ORDER_NOTE)}</p>
         <button class="btn" id="submitBtn" type="submit">送出訂單</button>
         <button class="btn ghost" type="button" data-act="cart">回購物車</button>
@@ -673,9 +681,9 @@ async function submitOrder(e){
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       ${!res.balance && CONFIG.BALANCE ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
-      <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(Date.now()+CONFIG.PAY_HOURS*3600e3)}</div>
+      <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(dueFrom(Date.now()))}</div>
       ${giftBox(res)}
-      <div class="pay">${esc(CONFIG.PAYMENT_INFO)}</div>
+      <div class="pay">${esc(payInfo(Date.now()))}</div>
       ${copyAcctBtn()}
       ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
       <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。之後可以用右上角的「查詢訂單」查看付款與出貨狀態。</p></div></div>
@@ -784,7 +792,7 @@ function showOrder(o, email){
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
-      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(CONFIG.PAYMENT_INFO)}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
+      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
       ${orderBlocks(o)}
     </div>
