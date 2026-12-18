@@ -452,6 +452,10 @@ const CONFIG = {
     // "SORTE桌曆/毛毯": {hours: 48},
     // "2026生日周邊": {until: "2026-12-25 23:59"},
   },
+  // 新規則（這個時間之後下的訂單適用）：預設下單後 DEFAULT_PAY_HOURS 小時內付款；如果這個團有截團時間（商品 end 欄），就到截團時間為止。
+  // 之前下的訂單仍照上面的舊規則算。這個時間請和 Apps Script 的 RULE2_FROM 一致。
+  RULE2_FROM: "2026-12-18 18:00",
+  DEFAULT_PAY_HOURS: 24,
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
   STAGES: ["已下單", "等待發貨", "已到集運", "已到貨"],
@@ -498,13 +502,17 @@ function addOrder(no, email, group){
 
 /* ---- 依下單時間決定付款期限 ---- */
 function payRule(group, t){
+  if(t < parseTime(CONFIG.RULE2_FROM)) return {hours: t >= parseTime(CONFIG.NEW_RULE_FROM) ? CONFIG.NEW_PAY_HOURS : CONFIG.PAY_HOURS};   // 舊訂單照舊規則
   const p = group ? products.find(x=>grpKey(x)===group && (x.payuntil||x.payhours)) : null;
   const g = (CONFIG.GROUP_PAY||{})[group] || {};
   const pu = p && p.payuntil, until = (typeof pu==="string" ? parseTime(pu) : Number(pu)) || (g.until ? parseTime(g.until) : 0);
   if(until) return {until};
   const hrs = Number(p && p.payhours) || Number(g.hours) || 0;
   if(hrs) return {hours:hrs};
-  return {hours: t >= parseTime(CONFIG.NEW_RULE_FROM) ? CONFIG.NEW_PAY_HOURS : CONFIG.PAY_HOURS};
+  // 沒有手動設定：這個團有截團時間（同團商品 end 取最晚）就到截團時間，否則 24 小時
+  const end = group ? Math.max(0, ...products.filter(x=>grpKey(x)===group).map(x=>Number(x.end)||0)) : 0;
+  if(end > t) return {until:end};
+  return {hours: CONFIG.DEFAULT_PAY_HOURS};
 }
 const payHours = (t, group) => payRule(group||"", t).hours || 0;
 const payDue = (t, group) => { const r = payRule(group||"", t); return r.until || t + r.hours*3600e3; };
