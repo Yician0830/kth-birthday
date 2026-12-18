@@ -220,6 +220,9 @@ body::before{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 .ov{border-color:var(--lilac);border-radius:16px;box-shadow:0 6px 20px -12px color-mix(in srgb,var(--accent) 45%,transparent)}
 .ov-st.s0{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .ohist{border-color:var(--lilac)}
+.lmodes{display:flex;gap:6px;margin:12px 0 4px}
+.lmode{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:8px 10px;font-size:14px}
+.lmode.on{border-color:var(--accent);background:var(--lilac-soft);color:var(--fg);font-weight:700}
 
 .card{border-radius:16px;border-color:var(--line);box-shadow:0 8px 24px -16px color-mix(in srgb,var(--accent) 60%,transparent)}
 .thumb{background:var(--lilac-soft)}
@@ -1091,29 +1094,47 @@ async function submitOrder(e){
 function renderLookup(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
   const orders = getOrders();
-  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱查詢。</p>` : "";
+  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱，或用姓名／IG／Threads 查詢。</p>` : "";
   openSheet(`<div class="sheet-h"><h3>查詢訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
         ${hist}
-        <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off" required></div>
-        <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}" required></div>
+        <div class="lmodes" role="tablist"><button type="button" class="lmode on" data-lm="no">訂單編號＋信箱</button><button type="button" class="lmode" data-lm="who">沒有編號？用姓名／IG</button></div>
+        <div id="lmNo">
+          <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off"></div>
+          <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
+        </div>
+        <div id="lmWho" hidden>
+          <div class="f"><label for="lName">訂購人姓名</label><input id="lName" autocomplete="off" maxlength="40" placeholder="下單時填的姓名"></div>
+          <div class="f"><label for="lIg">IG／Threads 帳號</label><input id="lIg" autocomplete="off" autocapitalize="none" placeholder="@你的帳號（回報匯款時填的）"></div>
+          <p class="hint">姓名和 IG／Threads 擇一填寫即可；兩個都填，查到的機會更高也更準確。</p>
+        </div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
       </div>
       <div class="sheet-f"><button class="btn" id="lBtn" type="submit">查詢</button></div>
     </form>`);
   $("#lookForm").onsubmit = doLookup;
+  document.querySelectorAll(".lmode").forEach(b=>{ b.onclick = ()=>{
+    const who = b.dataset.lm==="who";
+    document.querySelectorAll(".lmode").forEach(x=>x.classList.toggle("on", x===b));
+    $("#lmNo").hidden = who; $("#lmWho").hidden = !who; $("#lErr").textContent = "";
+  }; });
 }
 async function doLookup(e){
   e.preventDefault();
-  const no = $("#lNo").value.trim(), email = $("#lEmail").value.trim(), err = $("#lErr");
-  if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
+  const who = !$("#lmWho").hidden, err = $("#lErr");
+  const no = $("#lNo").value.trim(), email = $("#lEmail").value.trim();
+  const name = $("#lName").value.trim(), ig = $("#lIg").value.trim().replace(/^@+/, "");
+  if(who){ if(!name && !ig){ err.textContent = "請至少填寫姓名或 IG／Threads 帳號其中一項。"; return; } }
+  else if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
   if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
   const b = $("#lBtn"); b.disabled = true; b.textContent = "查詢中…"; err.textContent = "";
   try{
-    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"lookup", orderNo:no, email})});
+    const body = who ? {action:"lookup", name, ig} : {action:"lookup", orderNo:no, email};
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)});
     const j = await r.json();
-    if(!j.ok) throw new Error(j.error || "查詢失敗");
+    if(!j.ok) throw new Error(j.error || (who ? "找不到符合的訂單，請確認姓名或帳號是否與下單時相同" : "查詢失敗"));
+    if(who){ showOrder(j.order, ""); return; }   // 不經信箱查到的訂單：不寫入瀏覽器紀錄（沒有信箱，之後無法用編號＋信箱再查）
     mergeOrders(j.order, email);
     noteDue(j.order, email);
     showOrder(j.order, email);
