@@ -257,6 +257,7 @@ footer{padding-top:48px}
 .ct{border-color:var(--lilac);transition:background .15s,border-color .15s}
 .ct:hover{border-color:var(--accent);background:var(--lilac-soft)}
 /* ===== /Borahae theme ===== */
+.grid{align-items:start}
 /* ===== 團（同一團多個品項） ===== */
 .ov-grp{margin:6px 0 2px;border-top:1px solid var(--line);padding-top:4px}
 .ov h2+.ov-grp{border-top:0}
@@ -284,11 +285,11 @@ footer{padding-top:48px}
   .intro{padding:16px 0 0}
   .intro:not(:has(:not([hidden]))){display:none}
   .chips{padding-top:16px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;align-items:start}
   footer{padding-top:32px}
 }
 @media (min-width:1500px){
-  .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 }
 
 </style>
