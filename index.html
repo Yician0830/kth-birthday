@@ -401,6 +401,12 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
 .ov-closed>h2::before{background:var(--line)}
 .ov-closed .ov-gh[aria-pressed="false"]{background:var(--surface);border:1px solid var(--line)}
 .ov-closed .ov-gh[aria-pressed="false"] .ov-nm{color:var(--muted)}
+
+/* ===== 圖片區固定同一個比例（不同尺寸的圖也不會讓卡片高低不一）；圖片完整顯示、不裁切 ===== */
+.thumb,.thumb:has(img){aspect-ratio:5/7}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.thumb .slides{position:absolute;inset:0;width:100%;height:100%}
+.thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:contain}
 </style>
 </head>
 <body>
