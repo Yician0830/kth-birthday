@@ -411,6 +411,11 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .thumb .slides{position:absolute;inset:0;width:100%;height:100%}
 .thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:cover;object-position:center}
+
+/* 結帳同意勾選 */
+.agree{display:flex;gap:10px;align-items:flex-start;margin:10px 0 2px;padding:10px 12px;border:1.5px solid var(--lilac);border-radius:12px;background:var(--lilac-soft);font-size:13px;line-height:1.7;cursor:pointer}
+.agree input{flex:none;width:20px;height:20px;margin-top:3px;accent-color:var(--accent)}
+#agreeErr:empty{display:none}
 </style>
 </head>
 <body>
@@ -941,6 +946,18 @@ function renderCart(notes){
         : `<button class="btn" data-act="checkout">前往結帳</button>`}
     </div>`);
 }
+/* 結帳前要勾選的同意事項（依這個團的付款方式自動調整） */
+function consentText(items){
+  const gk = items[0] ? grpKey(items[0].p) : "";
+  const full = items[0] ? balOf(items[0].p)===0 : false;
+  const parts = [
+    `請於${payWithin(Date.now(), gk)}完成匯款並回報，逾期訂單將自動取消`,
+    full ? "本團需先付全額，商品運回後另補國際運費" : "尾款到貨時另外收取",
+    "預購／代購商品下單後不接受取消或更換款式",
+    "姓名需與收件（賣貨便）姓名相同"
+  ];
+  return `<br>${parts.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br>")}`;
+}
 function renderCheckout(){
   openSheet(`<div class="sheet-h"><h3>確認訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="orderForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
@@ -956,6 +973,8 @@ function renderCheckout(){
         ${breakdown(checkoutItems())}
         <p class="hint" style="color:var(--danger);font-weight:700">請於${payWithin(Date.now(), checkoutItems()[0] ? grpKey(checkoutItems()[0].p) : "")}完成匯款並回報，逾期訂單將取消。</p>
         <p class="hint">${esc(CONFIG.AFTER_ORDER_NOTE)}</p>
+        <label class="agree"><input type="checkbox" id="fAgree"><span>我已閱讀並同意：${consentText(checkoutItems())}</span></label>
+        <p class="err" id="agreeErr" role="alert"></p>
         <button class="btn" id="submitBtn" type="submit">送出訂單</button>
         <button class="btn ghost" type="button" data-act="cart">回購物車</button>
       </div>
@@ -1020,6 +1039,8 @@ async function submitOrder(e){
   if(!name){ err.textContent="請填寫姓名。"; return; }
   const email = $("#fEmail").value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; return; }
+  if(!$("#fAgree").checked){ $("#agreeErr").textContent="請先勾選同意以上事項。"; $("#fAgree").focus(); return; }
+  $("#agreeErr").textContent="";
   const sel = checkoutItems();
   const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
   if(!items.length){ err.textContent="購物車是空的。"; return; }
