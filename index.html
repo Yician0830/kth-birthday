@@ -349,9 +349,10 @@ header.top{box-shadow:0 6px 24px -18px color-mix(in srgb,var(--accent) 70%,trans
 
 /* 統一圖片區：固定 4:5，圖片完整顯示不裁切 */
 .thumb,.thumb:has(img){aspect-ratio:4/5;background:linear-gradient(160deg,var(--lilac-soft),color-mix(in srgb,var(--lilac) 40%,var(--surface)))}
-.thumb img{width:100%;height:100%;object-fit:contain;display:block}
-.thumb .slides{height:100%}
-.thumb .slides img{width:100%;height:100%;object-fit:contain}
+.thumb{position:relative}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.thumb .slides{position:absolute;inset:0;width:100%;height:100%}
+.thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:contain}
 .tag{top:12px;left:12px;font-size:12px;font-weight:700;padding:4px 12px;box-shadow:0 6px 14px -8px var(--accent)}
 
 /* 文字區 */
@@ -693,7 +694,7 @@ function renderOverview(){
     const best = u.items.reduce((m,p)=>Math.min(m,rank[stOf(p)]), 9), name = Object.keys(rank).find(k=>rank[k]===best);
     const ends = [...new Set(u.items.filter(p=>stOf(p)==="開團中" && p.end).map(p=>p.end))].sort((a,b)=>a-b);
     const dl = ends.length ? (ends.length===1 ? `截止 ${when(ends[0])}` : `最早截止 ${when(ends[0])}`) : "";
-    return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button>${u.items.map(p=>row(p,true)).join("")}</div>`;
+    return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button></div>`;
   }).join("");
 }
 function renderGrid(){
