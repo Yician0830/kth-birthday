@@ -348,11 +348,15 @@ header.top{box-shadow:0 6px 24px -18px color-mix(in srgb,var(--accent) 70%,trans
 @media (prefers-reduced-motion:no-preference){.card{transition:transform .2s,box-shadow .2s}.card:hover{transform:translateY(-4px);box-shadow:0 22px 40px -22px color-mix(in srgb,var(--accent) 85%,transparent)}}
 
 /* 統一圖片區：固定 4:5，圖片完整顯示不裁切 */
-.thumb,.thumb:has(img){aspect-ratio:4/5;background:linear-gradient(160deg,var(--lilac-soft),color-mix(in srgb,var(--lilac) 40%,var(--surface)))}
+.thumb{aspect-ratio:4/5;background:linear-gradient(160deg,var(--lilac-soft),color-mix(in srgb,var(--lilac) 40%,var(--surface)))}
 .thumb{position:relative}
-.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
-.thumb .slides{position:absolute;inset:0;width:100%;height:100%}
-.thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:contain}
+.thumb:has(img){aspect-ratio:auto}
+.thumb img{position:static;width:100%;height:auto;object-fit:initial;display:block}
+.thumb .slides{position:static;width:100%;height:auto}
+.thumb .slides img{position:static;flex:none;width:100%;height:auto;object-fit:initial}
+/* 不再有「全部」分類列，改由左側開團一覽選團 */
+#chips,#stChips{display:none}
+#grid{margin-top:16px}
 .tag{top:12px;left:12px;font-size:12px;font-weight:700;padding:4px 12px;box-shadow:0 6px 14px -8px var(--accent)}
 
 /* 文字區 */
@@ -421,7 +425,7 @@ const CONFIG = {
   BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
   SHOW_STOCK: false,             // 是否顯示剩餘數量：false＝不顯示（只顯示「售完」）；true＝庫存剩 LOW_STOCK 以下時顯示「只剩 N 個」
   LOW_STOCK: 10,                 // 只有 SHOW_STOCK 為 true 時才有作用
-  DEFAULT_LIMIT: 1,              // 每人每款預設限購數量（試算表 limit 欄可個別覆蓋，999 代表不限）
+  DEFAULT_LIMIT: 999,            // 預設不限購；要限購的商品，在試算表 limit 欄填數字（例如 1、2），沒填就不限
   PAY_HOURS: 24,                 // 下單後幾小時內要匯款（請與下方 PAYMENT_INFO 的說明一致）
   NEW_RULE_FROM: "2026-12-11 11:30",  // 這個時間起下的訂單改用 NEW_PAY_HOURS（請和 Apps Script 一致）
   NEW_PAY_HOURS: 1,
@@ -673,6 +677,7 @@ function stageSummary(items){
   order.sort((a,b)=>{ const x=CONFIG.STAGES.indexOf(a), y=CONFIG.STAGES.indexOf(b); return (x<0?99:x)-(y<0?99:y); });
   return order.map(k=>`${esc(k)} ${cnt[k]}`).join("、");
 }
+const grpKey = p => p.group || p.name;
 function renderOverview(){
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
   const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -685,12 +690,10 @@ function renderOverview(){
   };
   // 同一個「團」（試算表 group 欄）的品項收在一起；沒填團名的品項維持單獨一列
   const units = [], seen = {};
-  all.forEach(p=>{
-    if(p.group){ if(!seen[p.group]){ seen[p.group] = {g:p.group, items:[]}; units.push(seen[p.group]); } seen[p.group].items.push(p); }
-    else units.push({items:[p]});
-  });
+  all.forEach(p=>{ const g = grpKey(p); if(!seen[g]){ seen[g] = {g, items:[]}; units.push(seen[g]); } seen[g].items.push(p); });
+  // 沒有「全部」：預設選第一個團，點哪個團就只顯示那個團的商品
+  if(!activeGrp || !seen[activeGrp]) activeGrp = units.length ? units[0].g : "";
   el.innerHTML = `<h2>開團一覽</h2>` + units.map(u=>{
-    if(!u.g) return row(u.items[0]);
     const best = u.items.reduce((m,p)=>Math.min(m,rank[stOf(p)]), 9), name = Object.keys(rank).find(k=>rank[k]===best);
     const ends = [...new Set(u.items.filter(p=>stOf(p)==="開團中" && p.end).map(p=>p.end))].sort((a,b)=>a-b);
     const dl = ends.length ? (ends.length===1 ? `截止 ${when(ends[0])}` : `最早截止 ${when(ends[0])}`) : "";
@@ -700,7 +703,7 @@ function renderOverview(){
 function renderGrid(){
   renderStatus(); renderOverview();
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
-  const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||p.group===activeGrp))
+  const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
   const keep = {}; document.querySelectorAll("select.opt").forEach(x=>{ keep[x.dataset.id]=x.value; });
@@ -1120,7 +1123,7 @@ function renderWait(id){
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
-  if(t.dataset.grp!==undefined){ activeGrp = (activeGrp===t.dataset.grp) ? "" : t.dataset.grp; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); return; }
+  if(t.dataset.grp!==undefined){ activeGrp = t.dataset.grp; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); if(innerWidth<900) $("#grid").scrollIntoView({behavior:"smooth",block:"start"}); return; }
   const go = t.closest && t.closest("[data-go]");
   if(go){ activeGrp=""; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); const c=document.getElementById("card-"+go.dataset.go); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); c.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1500}); } return; }
   if(t.dataset.st){ activeSt=t.dataset.st; renderGrid(); return; }
