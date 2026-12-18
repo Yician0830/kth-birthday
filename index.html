@@ -58,6 +58,17 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .chips{display:flex;gap:8px;overflow-x:auto;padding:16px 0 12px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 16px;font-size:14px}
+.ov{margin:14px 0 0;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:6px 14px}
+.ov h2{font-size:15px;margin:10px 0 4px}
+.ov-row{background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.ov h2+.ov-row{border-top:0}
+.ov-st{flex:none;font-size:12px;border-radius:999px;padding:2px 10px;border:1px solid var(--line)}
+.ov-st.s0{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.ov-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-tm{flex:none;font-size:12px;color:var(--muted)}
+.stchips{padding:0 0 12px}
+.stchips .chip{font-size:13px;padding:5px 14px}
+.stchips .chip i{font-style:normal;opacity:.65;margin-left:4px}
 .chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -196,9 +207,11 @@ footer{padding:40px 0 0;text-align:center}
     <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
   </section>
+  <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
+  <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
   <div class="grid" id="grid"></div>
-  <p class="empty" id="empty" hidden>這個分類目前沒有商品。</p>
+  <p class="empty" id="empty" hidden>目前沒有符合的商品。</p>
   <footer id="foot"></footer>
 </main>
 
@@ -245,7 +258,7 @@ const $ = s => document.querySelector(s);
 const fmt = n => CONFIG.CURRENCY + Number(n).toLocaleString("zh-TW");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let products = [], cart = {}, activeCat = "全部", lastStates = "";
+let products = [], cart = {}, activeCat = "全部", activeSt = "全部", lastStates = "";
 
 /* ---- storage（容錯） ---- */
 function load(){ try{ cart = JSON.parse(localStorage.getItem("shop_cart") || "{}"); }catch(e){ cart = {}; } }
@@ -440,8 +453,36 @@ function renderChips(){
   const cats = ["全部", ...new Set(products.map(p=>p.category))];
   $("#chips").innerHTML = cats.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${c===activeCat}">${esc(c)}</button>`).join("");
 }
+const ST_LIST = ["開團中","即將開賣","已售完","已截止"];
+function stOf(p){
+  const st = saleState(p);
+  if(st==="soon") return "即將開賣";
+  if(st==="ended") return "已截止";
+  return soldOut(p) ? "已售完" : "開團中";
+}
+function renderStatus(){
+  const base = products.filter(p=>activeCat==="全部"||p.category===activeCat);
+  const cnt = {}; base.forEach(p=>{ const k=stOf(p); cnt[k]=(cnt[k]||0)+1; });
+  if(activeSt!=="全部" && !cnt[activeSt]) activeSt="全部";
+  const items = [["全部",base.length], ...ST_LIST.filter(k=>cnt[k]).map(k=>[k,cnt[k]])];
+  $("#stChips").innerHTML = items.map(([k,n])=>`<button class="chip" data-st="${k}" aria-pressed="${k===activeSt}">${k}<i>${n}</i></button>`).join("");
+}
+function renderOverview(){
+  const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
+  const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
+  const el = $("#ov"); el.hidden = !all.length;
+  if(!all.length) return;
+  el.innerHTML = `<h2>開團一覽</h2>` + all.map(p=>{
+    const k = stOf(p);
+    const tm = k==="即將開賣" ? `${when(p.start)} 開賣` : k==="已截止" ? `${when(p.end)} 截止` : (p.end ? `至 ${when(p.end)}` : "");
+    return `<button class="ov-row" data-go="${esc(p.id)}"><span class="ov-st s${rank[k]}">${k}</span><span class="ov-nm">${esc(p.name)}</span><span class="ov-tm">${tm}</span></button>`;
+  }).join("");
+}
 function renderGrid(){
-  const list = products.filter(p=>activeCat==="全部"||p.category===activeCat);
+  renderStatus(); renderOverview();
+  const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
+  const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt))
+    .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
   const keep = {}; document.querySelectorAll("select.opt").forEach(x=>{ keep[x.dataset.id]=x.value; });
   $("#grid").innerHTML = list.map(p=>{
@@ -456,7 +497,7 @@ function renderGrid(){
     const img = ims.length>1
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
       : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
-    return `<article class="card">
+    return `<article class="card" id="card-${esc(p.id)}">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
@@ -859,6 +900,9 @@ function renderWait(id){
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
+  const go = t.closest && t.closest("[data-go]");
+  if(go){ activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); const c=document.getElementById("card-"+go.dataset.go); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); c.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1500}); } return; }
+  if(t.dataset.st){ activeSt=t.dataset.st; renderGrid(); return; }
   if(t.classList.contains("chip")){ activeCat=t.dataset.c; renderChips(); renderGrid(); return; }
   if(t.classList.contains("wl")){ renderWait(t.dataset.id); return; }
   if(t.classList.contains("arr")){ const sl=t.closest(".thumb").querySelector(".slides"); if(sl) sl.scrollBy({left:Number(t.dataset.dir)*sl.clientWidth,behavior:"smooth"}); return; }
