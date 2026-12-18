@@ -354,6 +354,7 @@ header.top{box-shadow:0 6px 24px -18px color-mix(in srgb,var(--accent) 70%,trans
 .thumb img{position:static;width:100%;height:auto;object-fit:initial;display:block}
 .thumb .slides{position:static;width:100%;height:auto}
 .thumb .slides img{position:static;flex:none;width:100%;height:auto;object-fit:initial}
+.paytag{margin:2px 0 0;font-size:12px;font-weight:700;color:var(--accent)}
 /* 不再有「全部」分類列，改由左側開團一覽選團 */
 #chips,#stChips{display:none}
 #grid{margin-top:16px}
@@ -422,7 +423,8 @@ const CONFIG = {
   // Apps Script 部署成網頁應用程式後的網址（結尾是 /exec）
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
-  BALANCE: 20,                   // 每筆訂單先扣除、日後另收的尾款（元）
+  BALANCE: 20,                   // 預設先扣的尾款（元）；試算表 balance 欄可每個團各自設定（填 0＝這個團先匯全額）
+  FULLPAY_NOTE: "這個團需先全額匯款，商品運回後再補國際運費，屆時會另外通知你到賣貨便下單支付。",   // 先匯全額的團，顯示在結帳與下單完成畫面（請與 Apps Script 一致）
   SHOW_STOCK: false,             // 是否顯示剩餘數量：false＝不顯示（只顯示「售完」）；true＝庫存剩 LOW_STOCK 以下時顯示「只剩 N 個」
   LOW_STOCK: 10,                 // 只有 SHOW_STOCK 為 true 時才有作用
   DEFAULT_LIMIT: 999,            // 預設不限購；要限購的商品，在試算表 limit 欄填數字（例如 1、2），沒填就不限
@@ -547,7 +549,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, bonus:o.bonus||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty)
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), bonus:o.bonus||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty)
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -678,6 +680,22 @@ function stageSummary(items){
   return order.map(k=>`${esc(k)} ${cnt[k]}`).join("、");
 }
 const grpKey = p => p.group || p.name;
+/* ---- 每個團的付款方式：balance＞0＝先扣尾款（必須單獨一筆訂單）；balance＝0＝先匯全額 ---- */
+const balOf = p => (typeof p.balance==="number" && isFinite(p.balance)) ? p.balance : CONFIG.BALANCE;
+function cartGroups(){
+  const m = {};
+  cartItems().forEach(x=>{ const k = grpKey(x.p); (m[k] = m[k] || {key:k, bal:balOf(x.p), items:[]}).items.push(x); });
+  return Object.values(m);
+}
+const needSplit = () => { const g = cartGroups(); return g.length>1 && g.some(x=>x.bal>0); };
+let coGrp = null;   // 結帳時只結這個團（null＝整個購物車）
+const checkoutItems = () => { const a = cartItems(); return coGrp===null ? a : a.filter(x=>grpKey(x.p)===coGrp); };
+const orderBal = items => { const x = items.find(i=>balOf(i.p)>0); return x ? balOf(x.p) : 0; };
+const itemsTotal = items => items.reduce((s,x)=>s+x.p.price*x.q,0);
+function payLine(p){
+  const b = balOf(p);
+  return `<p class="paytag">${b>0 ? `匯款：先扣尾款 ${fmt(b)}（到貨時在賣貨便另收）` : "匯款：先付全額，運回後再補國際運費"}</p>`;
+}
 function renderOverview(){
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
   const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -726,6 +744,7 @@ function renderGrid(){
       ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
       ${sel}
       ${limLine}
+      ${payLine(p)}
       ${stockLine}
       ${wl}
       ${whenLine}
@@ -762,14 +781,15 @@ function giftBox(x, title){
 function cartItems(){
   return Object.entries(cart).map(([k,q])=>{ const {id,opt}=splitKey(k); return {k,opt,p:products.find(x=>x.id===id),q}; }).filter(x=>x.p);
 }
-function subtotal(){ return cartItems().reduce((s,x)=>s+x.p.price*x.q,0); }
-function split(sub){ const bal=Math.min(CONFIG.BALANCE,sub); return {sub,bal,now:sub-bal}; }
-function breakdown(sub){
-  const t=split(sub);
-  return `<div class="sum"><span>商品總額</span><span>${fmt(t.sub)}</span></div>`
-    + (t.bal?`<div class="sum"><span>尾款（日後另收）</span><span>− ${fmt(t.bal)}</span></div>`:"")
-    + `<div class="sum total"><span>本次匯款金額</span><span>${fmt(t.now)}</span></div>`
-    + (t.bal?`<p class="hint">尾款 ${fmt(t.bal)} 不包含在這次匯款內，到貨時會另外通知收取。尾款每人只收一次，如果這個信箱之前已經下過單，這筆會改為全額匯款，實際金額以送出後顯示的為準。</p>`:"");
+function subtotal(){ return itemsTotal(cartItems()); }
+// 結帳明細：先扣尾款的團扣掉尾款，先匯全額的團整筆都要匯
+function breakdown(items){
+  const sub = itemsTotal(items), bal = Math.min(orderBal(items), sub), now = sub - bal;
+  return `<div class="sum"><span>商品總額</span><span>${fmt(sub)}</span></div>`
+    + (bal?`<div class="sum"><span>尾款（日後另收）</span><span>− ${fmt(bal)}</span></div>`:"")
+    + `<div class="sum total"><span>本次匯款金額</span><span>${fmt(now)}</span></div>`
+    + (bal?`<p class="hint">尾款 ${fmt(bal)} 不包含在這次匯款內，到貨時會另外通知收取。同一個團的尾款只收一次，如果這個信箱之前在這個團已經下過單，這筆會改為全額匯款，實際金額以送出後顯示的為準。</p>`
+        :`<p class="hint">${esc(CONFIG.FULLPAY_NOTE)}</p>`);
 }
 function updateBadge(){ $("#cartN").textContent = cartItems().reduce((s,x)=>s+x.q,0); }
 // 伺服器忙碌或連線失敗時，瀏覽器丟出的是英文技術訊息（例如 Failed to fetch）；統一換成買家看得懂的中文
@@ -829,7 +849,10 @@ function renderCart(notes){
     </div>`).join("")}</div>
     <div class="sheet-f">
       <div class="sum total"><span>商品小計</span><span>${fmt(sub)}</span></div>
-      <button class="btn" data-act="checkout">前往結帳</button>
+      ${needSplit()
+        ? `<p class="hint" style="color:var(--danger);font-weight:700">購物車裡有需要先扣尾款的團，不同團的商品要分開下單，請一次結帳一個團：</p>`
+          + cartGroups().map(g=>`<button class="btn" data-act="checkoutgrp" data-g="${esc(g.key)}">結帳「${esc(g.key)}」${fmt(itemsTotal(g.items))}</button>`).join("")
+        : `<button class="btn" data-act="checkout">前往結帳</button>`}
     </div>`);
 }
 function renderCheckout(){
@@ -844,7 +867,7 @@ function renderCheckout(){
         <p class="err" id="err" role="alert"></p>
       </div>
       <div class="sheet-f">
-        ${breakdown(subtotal())}
+        ${breakdown(checkoutItems())}
         <p class="hint" style="color:var(--danger);font-weight:700">請於下單後 ${payHours(Date.now())} 小時內完成匯款並回報，逾期訂單將取消。</p>
         <p class="hint">${esc(CONFIG.AFTER_ORDER_NOTE)}</p>
         <button class="btn" id="submitBtn" type="submit">送出訂單</button>
@@ -911,9 +934,10 @@ async function submitOrder(e){
   if(!name){ err.textContent="請填寫姓名。"; return; }
   const email = $("#fEmail").value.trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; return; }
-  const items = cartItems().map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
+  const sel = checkoutItems();
+  const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
   if(!items.length){ err.textContent="購物車是空的。"; return; }
-  const total = subtotal();
+  const total = itemsTotal(sel);
   const btn=$("#submitBtn"); btn.disabled=true; btn.textContent="送出中…";
   let orderNo = "", res = {};
   try{
@@ -936,14 +960,15 @@ async function submitOrder(e){
     err.textContent = "訂單沒有送出：" + fm + "。" + (/請稍後/.test(fm) ? "" : "請稍後再試，") + "購物車內容仍會保留。";
     btn.disabled=false; btn.textContent="送出訂單"; return;
   }
-  cart = {}; save(); updateBadge();
+  sel.forEach(x=>{ delete cart[x.k]; }); coGrp = null; save(); updateBadge();   // 只移除這次結帳的商品，其他團的商品還留在購物車
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   addOrder(orderNo, email);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
-      ${!res.balance && CONFIG.BALANCE ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
+      ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
+      ${res.groupBalance>0 && !res.balance ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(dueFrom(Date.now()))}</div>
       ${giftBox(res)}
@@ -1138,9 +1163,10 @@ document.addEventListener("click", e=>{
   const a=t.dataset.act;
   if(a==="payview") viewDue(t.dataset.no, t.dataset.email);
   if(a==="close") closeLayer();
-  if(a==="cart") renderCart();
+  if(a==="cart"){ coGrp = null; renderCart(); }
+  if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
-  if(a==="checkout") renderCheckout();
+  if(a==="checkout"){ coGrp = null; renderCheckout(); }
 });
 $("#grid").addEventListener("scroll", e=>{
   const sl = e.target;
