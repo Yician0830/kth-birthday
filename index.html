@@ -305,7 +305,7 @@ footer{padding-top:48px}
   footer{padding-top:32px}
 }
 @media (min-width:1500px){
-  .grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 }
 
 
@@ -339,9 +339,10 @@ header.top{box-shadow:0 6px 24px -18px color-mix(in srgb,var(--accent) 70%,trans
 
 /* 商品格線：卡片等高、不再被拉成不同高度 */
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
-@media (min-width:720px){.grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;align-items:stretch}}
+@media (min-width:720px){.grid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;align-items:stretch}}
 @media (min-width:900px){
-  .grid{grid-template-columns:repeat(auto-fill,minmax(260px,320px));gap:22px;align-items:stretch;justify-content:start}
+  .grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;align-items:stretch}
+  .grid.few{max-width:calc(2 * 400px + 22px)}
 }
 .card{height:100%;border-radius:20px;background:var(--surface);border:1px solid color-mix(in srgb,var(--lilac) 55%,var(--line));
   box-shadow:0 14px 34px -22px color-mix(in srgb,var(--accent) 70%,transparent)}
@@ -387,6 +388,19 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
   .add{padding:8px 16px}
 }
 /* ===== /美化 v2 ===== */
+
+/* ===== 開團一覽／已截止 分成兩個獨立區塊 ===== */
+.ov{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+.ov-box{border-radius:20px;padding:10px 14px 14px;border:1px solid var(--lilac);background:var(--surface);
+  box-shadow:0 14px 34px -22px color-mix(in srgb,var(--accent) 70%,transparent)}
+.ov-box+.ov-box{margin-top:16px}
+.ov-box>h2{font-size:16px;font-weight:900;margin:8px 0 10px;display:flex;align-items:center;gap:8px}
+.ov-box>h2::before{content:"";width:4px;height:16px;border-radius:99px;background:linear-gradient(180deg,var(--accent),var(--glow))}
+.ov-closed{border-style:dashed;border-color:var(--line);box-shadow:none;background:color-mix(in srgb,var(--surface) 70%,var(--line))}
+.ov-closed>h2{color:var(--muted)}
+.ov-closed>h2::before{background:var(--line)}
+.ov-closed .ov-gh[aria-pressed="false"]{background:var(--surface);border:1px solid var(--line)}
+.ov-closed .ov-gh[aria-pressed="false"] .ov-nm{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -711,12 +725,17 @@ function renderOverview(){
   all.forEach(p=>{ const g = grpKey(p); if(!seen[g]){ seen[g] = {g, items:[]}; units.push(seen[g]); } seen[g].items.push(p); });
   // 沒有「全部」：預設選第一個團，點哪個團就只顯示那個團的商品
   if(!activeGrp || !seen[activeGrp]) activeGrp = units.length ? units[0].g : "";
-  el.innerHTML = `<h2>開團一覽</h2>` + units.map(u=>{
+  const grpHtml = u=>{
     const best = u.items.reduce((m,p)=>Math.min(m,rank[stOf(p)]), 9), name = Object.keys(rank).find(k=>rank[k]===best);
     const ends = [...new Set(u.items.filter(p=>stOf(p)==="開團中" && p.end).map(p=>p.end))].sort((a,b)=>a-b);
     const dl = ends.length ? (ends.length===1 ? `截止 ${when(ends[0])}` : `最早截止 ${when(ends[0])}`) : "";
     return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button></div>`;
-  }).join("");
+  };
+  const isClosed = u => u.items.every(p=>stOf(p)==="已截止");
+  const openUnits = units.filter(u=>!isClosed(u)), closedUnits = units.filter(isClosed);
+  el.innerHTML =
+    (openUnits.length ? `<div class="ov-box"><h2>開團一覽</h2>${openUnits.map(grpHtml).join("")}</div>` : "") +
+    (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
 }
 function renderGrid(){
   renderStatus(); renderOverview();
@@ -724,6 +743,7 @@ function renderGrid(){
   const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
+  $("#grid").classList.toggle("few", list.length<=2);
   const keep = {}; document.querySelectorAll("select.opt").forEach(x=>{ keep[x.dataset.id]=x.value; });
   $("#grid").innerHTML = list.map(p=>{
     const out = soldOut(p), st = saleState(p), off = out || st!=="live";
