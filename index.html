@@ -445,6 +445,13 @@ const CONFIG = {
   PAY_HOURS: 24,                 // 下單後幾小時內要匯款（請與下方 PAYMENT_INFO 的說明一致）
   NEW_RULE_FROM: "2026-12-11 11:30",  // 這個時間起下的訂單改用 NEW_PAY_HOURS（請和 Apps Script 一致）
   NEW_PAY_HOURS: 1,
+  // 每個團自訂付款期限（沒列在這裡的團，就用上面的預設）。兩種寫法擇一：
+  //   hours：下單後幾小時內要付   until：固定截止時間（台灣時間）
+  // 也可以在試算表加 payhours 欄（小時數）或 payuntil 欄（例如 2026-12-25 23:59），同一個團填任一列即可
+  GROUP_PAY: {
+    // "SORTE桌曆/毛毯": {hours: 48},
+    // "2026生日周邊": {until: "2026-12-25 23:59"},
+  },
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
   STAGES: ["已下單", "等待發貨", "已到集運", "已到貨"],
@@ -483,15 +490,33 @@ function getOrders(){
   try{ const l = JSON.parse(localStorage.getItem("shop_last") || "{}"); if(l.no && !a.some(x=>x.no===l.no)) a.push({no:l.no, email:l.email||"", t:0}); }catch(e){}
   return a;
 }
-function addOrder(no, email){
-  const a = getOrders().filter(x=>x.no!==no); a.unshift({no, email, t:Date.now()});
+function addOrder(no, email, group){
+  const a = getOrders().filter(x=>x.no!==no), t = Date.now(), r = payRule(group||"", t);
+  a.unshift({no, email, t, due:r.until || t + r.hours*3600e3, hrs:r.until ? 0 : r.hours});
   try{ localStorage.setItem("shop_orders", JSON.stringify(a.slice(0,50))); }catch(e){}
 }
 
 /* ---- 依下單時間決定付款期限 ---- */
-const payHours = t => t >= parseTime(CONFIG.NEW_RULE_FROM) ? CONFIG.NEW_PAY_HOURS : CONFIG.PAY_HOURS;
-const dueFrom = t => t + payHours(t)*3600e3;
-const payInfo = t => CONFIG.PAYMENT_INFO.replace(/\d+ 小時/g, payHours(t||0) + " 小時");
+function payRule(group, t){
+  const p = group ? products.find(x=>grpKey(x)===group && (x.payuntil||x.payhours)) : null;
+  const g = (CONFIG.GROUP_PAY||{})[group] || {};
+  const pu = p && p.payuntil, until = (typeof pu==="string" ? parseTime(pu) : Number(pu)) || (g.until ? parseTime(g.until) : 0);
+  if(until) return {until};
+  const hrs = Number(p && p.payhours) || Number(g.hours) || 0;
+  if(hrs) return {hours:hrs};
+  return {hours: t >= parseTime(CONFIG.NEW_RULE_FROM) ? CONFIG.NEW_PAY_HOURS : CONFIG.PAY_HOURS};
+}
+const payHours = (t, group) => payRule(group||"", t).hours || 0;
+const payDue = (t, group) => { const r = payRule(group||"", t); return r.until || t + r.hours*3600e3; };
+const dueFrom = (t, group) => payDue(t, group);
+// 下單時要顯示的付款期限文字
+const payWithin = (t, group) => { const r = payRule(group||"", t); return r.until ? `${when(r.until)} 前` : `下單後 ${r.hours} 小時內`; };
+// rec＝這個瀏覽器記下的訂單（下單當下就存了截止時間），有的話以它為準
+const payInfo = (t, rec) => {
+  const T = t||0;
+  if(rec && rec.due) return CONFIG.PAYMENT_INFO.replace(/下單後 \d+ 小時內/g, rec.hrs ? `下單後 ${rec.hrs} 小時內` : `${when(rec.due)} 前`);
+  return CONFIG.PAYMENT_INFO.replace(/\d+ 小時/g, payHours(T) + " 小時");
+};
 
 /* ---- 付款期限提醒：只在伺服器確認「未付款」且快到期時顯示 ---- */
 let dueList = [];   // [{no,email,due}]
@@ -507,7 +532,9 @@ function orderTime(s){
   return Date.UTC(+m[1], +m[2]-1, +m[3], h-8, +m[5]);
 }
 function dueOf(o){
-  const t = orderTime(o.time) || (getOrders().find(x=>x.no===o.orderNo)||{}).t || 0;
+  const rec = getOrders().find(x=>x.no===o.orderNo) || {};
+  if(rec.due) return rec.due;
+  const t = orderTime(o.time) || rec.t || 0;
   return t ? dueFrom(t) : 0;
 }
 const isSoon = due => due > Date.now() && due - Date.now() <= CONFIG.PAY_REMIND_HOURS*3600e3;
@@ -534,7 +561,7 @@ async function lookupOrder(orderNo, email){
 // 只查快到期的訂單，避免增加伺服器負擔
 async function checkDue(){
   if(!CONFIG.ORDER_API_URL || document.hidden) return;
-  const list = getOrders().filter(x=>x.email && x.t && isSoon(dueFrom(x.t))).slice(0,5);
+  const list = getOrders().filter(x=>x.email && (x.due || x.t) && isSoon(x.due || dueFrom(x.t))).slice(0,5);
   for(const x of list){ try{ noteDue(await lookupOrder(x.no, x.email), x.email); }catch(e){} }
 }
 async function viewDue(no, email){
@@ -563,7 +590,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), bonus:o.bonus||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty)
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), bonus:o.bonus||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty)
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -888,7 +915,7 @@ function renderCheckout(){
       </div>
       <div class="sheet-f">
         ${breakdown(checkoutItems())}
-        <p class="hint" style="color:var(--danger);font-weight:700">請於下單後 ${payHours(Date.now())} 小時內完成匯款並回報，逾期訂單將取消。</p>
+        <p class="hint" style="color:var(--danger);font-weight:700">請於${payWithin(Date.now(), checkoutItems()[0] ? grpKey(checkoutItems()[0].p) : "")}完成匯款並回報，逾期訂單將取消。</p>
         <p class="hint">${esc(CONFIG.AFTER_ORDER_NOTE)}</p>
         <button class="btn" id="submitBtn" type="submit">送出訂單</button>
         <button class="btn ghost" type="button" data-act="cart">回購物車</button>
@@ -980,9 +1007,10 @@ async function submitOrder(e){
     err.textContent = "訂單沒有送出：" + fm + "。" + (/請稍後/.test(fm) ? "" : "請稍後再試，") + "購物車內容仍會保留。";
     btn.disabled=false; btn.textContent="送出訂單"; return;
   }
+  const gk = sel[0] ? grpKey(sel[0].p) : "";
   sel.forEach(x=>{ delete cart[x.k]; }); coGrp = null; save(); updateBadge();   // 只移除這次結帳的商品，其他團的商品還留在購物車
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
-  addOrder(orderNo, email);
+  addOrder(orderNo, email, gk);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
@@ -992,7 +1020,7 @@ async function submitOrder(e){
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
       <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(dueFrom(Date.now()))}</div>
       ${giftBox(res)}
-      <div class="pay">${esc(payInfo(Date.now()))}</div>
+      <div class="pay">${esc(payInfo(Date.now(), getOrders().find(x=>x.no===orderNo)))}</div>
       ${copyAcctBtn()}
       ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
       <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。之後可以用右上角的「查詢訂單」查看付款與出貨狀態。</p></div></div>
@@ -1123,7 +1151,7 @@ function showOrder(o, email){
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
-      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
+      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${sellerBox(o, nos, nl)}
       ${orderBlocks(o)}
     </div>
