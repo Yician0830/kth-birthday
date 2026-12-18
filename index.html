@@ -223,7 +223,7 @@ const CONFIG = {
   NEW_RULE_FROM: "2026-12-11 11:30",  // 這個時間起下的訂單改用 NEW_PAY_HOURS（請和 Apps Script 一致）
   NEW_PAY_HOURS: 1,
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
-  AFTER_ORDER_NOTE: "商品到貨後，我們會以 Email 通知你到賣貨便下單。",
+  AFTER_ORDER_NOTE: "商品會依到貨時間分批通知你到賣貨便下單，不同商品的到貨時間不同。",
   PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 下單後 24 小時內未匯款並回傳資料，訂單將自動取消。",
   PAYMENT_ACCOUNT: "699507654995",               // 「複製帳號」按鈕複製的內容，留空就不顯示按鈕（請與上方 PAYMENT_INFO 的帳號一致）
   PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
@@ -762,18 +762,40 @@ function orderSums(x){
       <div class="sum total"><span>本次匯款金額</span><span>${fmt(x.payNow)}</span></div>`;
 }
 // 同信箱有多筆（未取消）訂單時，每一筆都列出明細與金額；只有一筆就維持原樣
+// 分批到貨：一部分商品已到貨時，逐項顯示「已到貨」或「尚未到貨」；否則維持原本的明細文字
+function itemsHtml(x){
+  if(!Array.isArray(x.items) || !x.items.length) return `<p class="desc">${esc(x.detail)}</p>`;
+  return `<div style="display:flex;flex-direction:column;gap:8px">` + x.items.map(it=>{
+    const ok = it.state==="notified";
+    const tag = ok
+      ? (it.url ? `<a class="pill warn" href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">已到貨・前往下單</a>` : `<span class="pill warn" style="white-space:nowrap">已到貨</span>`)
+      : `<span class="pill mute" style="white-space:nowrap">尚未到貨</span>`;
+    return `<div class="sum" style="align-items:flex-start;gap:10px"><span class="desc" style="color:var(--fg)">${esc(it.text)}</span>${tag}</div>`;
+  }).join("") + `</div>`;
+}
+// 賣貨便下單提示：可能有一個以上的賣場連結
+function sellerBox(o, nos, nl){
+  const urls = (Array.isArray(o.sellerUrls) && o.sellerUrls.length) ? o.sellerUrls : (o.sellerUrl ? [o.sellerUrl] : []);
+  if(!urls.length) return "";
+  const partial = (o.items&&o.items.length) || /部分/.test(String(o.shipStatus||"")) || (Array.isArray(o.orders) && o.orders.some(x=>x.items&&x.items.length));
+  const lead = partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
+  const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。";
+  return `<div class="pay" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
+    + (nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
+    + urls.map((u,i)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${urls.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("");
+}
 function orderBlocks(o){
   const list = Array.isArray(o.orders) ? o.orders.slice() : [];
   if(list.length && !list.some(x=>x.orderNo===o.orderNo)) list.unshift(o);
   if(list.length<=1){
     return `<p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">商品明細</p>
-      <p class="desc">${esc(o.detail)}</p>
+      ${itemsHtml(o)}
       ${orderSums(o)}`;
   }
   return `<p class="desc" style="margin:12px 0 0;font-weight:700;color:var(--fg)">你的所有訂單明細（共 ${list.length} 筆）</p>`
     + list.map(x=>`<div style="border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px">
         <div class="sum" style="align-items:center;gap:8px"><b style="color:var(--fg)">${esc(x.orderNo)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${pill(x.payStatus)}${pill(x.shipStatus)}</span></div>
-        <p class="desc">${esc(x.detail)}</p>
+        ${itemsHtml(x)}
         ${giftOf(x)?`<p class="bonus" style="margin:0">🎁 獲得贈品：${esc(giftOf(x))}</p>`:""}
         ${orderSums(x)}
         ${dueRow(x)}
@@ -793,7 +815,7 @@ function showOrder(o, email){
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
-      ${o.sellerUrl?`<div class="pay" style="margin-top:8px">商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。\n備註欄請填寫你的所有訂單編號${nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。"}</div>${nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : ""}<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(o.sellerUrl)}" target="_blank" rel="noopener">前往賣貨便下單</a>`:""}
+      ${sellerBox(o, nos, nl)}
       ${orderBlocks(o)}
     </div>
     <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
