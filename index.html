@@ -257,6 +257,9 @@ footer{padding-top:48px}
 .ct{border-color:var(--lilac);transition:background .15s,border-color .15s}
 .ct:hover{border-color:var(--accent);background:var(--lilac-soft)}
 /* ===== /Borahae theme ===== */
+.ov-pg.dl{color:var(--warn);font-weight:700}
+.ov-gh[aria-pressed="true"] .ov-pg.dl{color:inherit}
+
 /* ===== 出貨進度 ===== */
 .ov-row,.ov-gh{flex-wrap:wrap}
 .ov-pg{flex-basis:100%;font-size:12px;font-weight:500;color:var(--accent);line-height:1.3}
@@ -615,7 +618,9 @@ function renderOverview(){
   el.innerHTML = `<h2>開團一覽</h2>` + units.map(u=>{
     if(!u.g) return row(u.items[0]);
     const best = u.items.reduce((m,p)=>Math.min(m,rank[stOf(p)]), 9), name = Object.keys(rank).find(k=>rank[k]===best);
-    return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button>${u.items.map(p=>row(p,true)).join("")}</div>`;
+    const ends = [...new Set(u.items.filter(p=>stOf(p)==="開團中" && p.end).map(p=>p.end))].sort((a,b)=>a-b);
+    const dl = ends.length ? (ends.length===1 ? `截止 ${when(ends[0])}` : `最早截止 ${when(ends[0])}`) : "";
+    return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button>${u.items.map(p=>row(p,true)).join("")}</div>`;
   }).join("");
 }
 function renderGrid(){
