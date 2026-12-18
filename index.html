@@ -424,7 +424,7 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
 <body>
 <header class="top"><div class="bar">
   <h1 class="brand" id="brand">BTS周邊代購/販售</h1>
-  <div class="acts"><button class="cart-btn" id="openLookup">查詢訂單</button>
+  <div class="acts"><button class="cart-btn" id="openWish">許願</button><button class="cart-btn" id="openLookup">查詢訂單</button>
     <button class="cart-btn" id="openCart" aria-label="開啟購物車">購物車 <span class="n" id="cartN">0</span></button></div>
 </div>
 <div class="payremind" id="payRemind" role="alert" hidden></div></header>
@@ -1090,6 +1090,38 @@ async function submitOrder(e){
     <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
 }
 
+/* ---- 許願 ---- */
+function renderWish(msg){
+  let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_wish")||"{}"); }catch(e){}
+  openSheet(`<div class="sheet-h"><h3>許願</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <form id="wishForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
+      <div class="sheet-b">
+        <p class="hint" style="margin-top:12px">想要我開團的商品，告訴我吧！許願不代表一定開團，有開團會再公告。</p>
+        <div class="f"><label for="wItem">想許願的商品</label><textarea id="wItem" rows="3" maxlength="300" placeholder="例如：○○ 2027 週邊、某張專輯的特典版本" required></textarea></div>
+        <div class="f"><label for="wLink">參考連結（選填）</label><input id="wLink" inputmode="url" autocomplete="off" maxlength="300" placeholder="商品頁、官方公告或圖片連結"></div>
+        <div class="f"><label for="wWho">稱呼或 IG／Threads（選填）</label><input id="wWho" autocomplete="off" maxlength="60" value="${esc(last.who||"")}" placeholder="開團時方便通知你"></div>
+        <p class="err" id="wErr" role="alert">${esc(msg||"")}</p>
+      </div>
+      <div class="sheet-f"><button class="btn" id="wBtn" type="submit">送出許願</button></div>
+    </form>`);
+  $("#wishForm").onsubmit = doWish;
+}
+async function doWish(e){
+  e.preventDefault();
+  const item = $("#wItem").value.trim(), link = $("#wLink").value.trim(), who = $("#wWho").value.trim(), err = $("#wErr");
+  if(!item){ err.textContent = "請填寫想許願的商品。"; return; }
+  if(link && !/^https?:\/\//i.test(link)){ err.textContent = "連結請以 http:// 或 https:// 開頭。"; return; }
+  if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
+  const b = $("#wBtn"); b.disabled = true; b.textContent = "送出中…"; err.textContent = "";
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"wish", item, link, who})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "許願失敗");
+    try{ localStorage.setItem("shop_wish", JSON.stringify({who})); }catch(x){}
+    closeLayer(); toast("已收到你的許願，謝謝！");
+  }catch(ex){ b.disabled = false; b.textContent = "送出許願"; err.textContent = friendlyErr(ex.message, "目前人數很多，請稍後再試一次"); }
+}
+
 /* ---- 訂單查詢 ---- */
 function renderLookup(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
@@ -1305,6 +1337,7 @@ $("#grid").addEventListener("scroll", e=>{
 }, true);
 $("#openCart").onclick = renderCart;
 $("#openLookup").onclick = ()=>renderLookup();
+$("#openWish").onclick = ()=>renderWish();
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 
 (async function init(){
