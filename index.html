@@ -1114,7 +1114,7 @@ async function doWish(e){
   if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
   const b = $("#wBtn"); b.disabled = true; b.textContent = "送出中…"; err.textContent = "";
   try{
-    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"wish", item, link, who})});
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"lookup", wish:1, item, link, who})});
     const j = await r.json();
     if(!j.ok) throw new Error(j.error || "許願失敗");
     try{ localStorage.setItem("shop_wish", JSON.stringify({who})); }catch(x){}
