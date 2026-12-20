@@ -705,6 +705,60 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 }
 .cb-go{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .cb-go svg{width:19px;height:19px}
+/* ===== 聖誕主題色點綴：紫色為主，只加一點酒紅＋墨綠（html.xmas 才生效） ===== */
+.xmas{--xred:#a8232f;--xred-fg:#fff;--xgreen:#2f6b4a;--xgreen-fg:#fff}
+@media (prefers-color-scheme:dark){
+  :root.xmas:not([data-theme="light"]){--xred:#e0707a;--xred-fg:#2a0d10;--xgreen:#5fb88a;--xgreen-fg:#10241a}
+}
+:root.xmas[data-theme="dark"]{--xred:#e0707a;--xred-fg:#2a0d10;--xgreen:#5fb88a;--xgreen-fg:#10241a}
+.xmas .cart-btn .n{background:var(--xred);color:var(--xred-fg)}                       /* 購物車數量：酒紅 */
+.xmas .tag:not(.out){background:var(--xgreen);color:var(--xgreen-fg)}                 /* 商品標籤：墨綠 */
+.xmas .btn:not(.ghost):not(:disabled){box-shadow:inset 0 -3px 0 var(--xred)}          /* 主要按鈕（結帳等）：底部一條酒紅 */
+.xmas .add:not(:disabled){box-shadow:inset 0 -2px 0 var(--xgreen)}                    /* 加入購物車：底部一條墨綠 */
+.xmas .grphead{border-top:2px solid;border-image:linear-gradient(90deg,var(--xred) 0 50%,var(--xgreen) 50% 100%) 1}  /* 團別標題上緣：紅綠雙色 */
+.xmas .chip[aria-pressed="true"]{box-shadow:inset 0 -3px 0 var(--xred)}               /* 目前選取的分類：底部酒紅 */
+/* 送出訂單：禮物盒打開、蓋子彈起、綠色圓點跳出來打勾（偏好減少動態的人直接看到最終畫面） */
+.xgift{display:block;width:112px;height:auto;margin:2px auto 8px;overflow:visible;color:var(--fg)}
+.xgift .xg-box,.xgift .xg-ball,.xgift .xg-lid{transform-box:fill-box;transform-origin:center}
+.xgift .xg-lid{transform:translateY(-60px) rotate(-12deg)}
+.xgift .xg-ck{stroke-dasharray:1;stroke-dashoffset:0}
+@media (prefers-reduced-motion:no-preference){
+  .xgift .xg-box{animation:xg-box 1.9s both}
+  .xgift .xg-lid{animation:xg-lid 1.9s cubic-bezier(.2,.8,.3,1) both}
+  .xgift .xg-ball{animation:xg-ball 1.9s both}
+  .xgift .xg-ck{animation:xg-ck 1.9s both}
+  @keyframes xg-box{0%,3%,18%,100%{transform:translateX(0)}6%{transform:translateX(-2px)}10%{transform:translateX(2px)}14%{transform:translateX(-2px)}}
+  @keyframes xg-lid{0%,18%{transform:translateY(0) rotate(0)}55%{transform:translateY(-66px) rotate(-14deg)}100%{transform:translateY(-60px) rotate(-12deg)}}
+  @keyframes xg-ball{0%,30%{transform:translateY(44px) scale(.2);opacity:0}36%{opacity:1}65%{transform:translateY(-6px) scale(1.12)}100%{transform:translateY(0) scale(1);opacity:1}}
+  @keyframes xg-ck{0%,38%{stroke-dashoffset:1}62%,100%{stroke-dashoffset:0}}
+}
+/* 頁尾聖誕祝福：純 CSS，頁尾重新渲染也不會消失 */
+.xmas footer::after{content:"聖誕快樂・新年快樂　Merry Christmas";display:block;margin:22px auto 0;padding-top:16px;
+  font-family:var(--font-serif,var(--font-display));font-size:13px;letter-spacing:.14em;color:var(--muted);
+  background:linear-gradient(90deg,var(--xred) 0 50%,var(--xgreen) 50% 100%) top center/56px 2px no-repeat}
+/* ===== /聖誕主題色點綴 =====
+/* 即將截止的團：公告提醒 */
+.closeremind{margin:12px 0 0;padding:10px 14px;border:1.5px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:14px;display:flex;flex-direction:column;gap:6px}
+.closeremind[hidden]{display:none}
+.cr-t{color:var(--warn);font-weight:900;letter-spacing:.06em}
+.cr-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.cr-nm{font-weight:700}
+.cr-tm{flex:1 1 auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.cr-tm b{color:var(--warn)}
+.closeremind button{border:1px solid var(--warn);background:none;color:var(--warn);padding:3px 12px;font-weight:700;font-size:13px}
+.cr-more{font-size:12px;color:var(--muted)}
+.xmas .closeremind{border-left:4px solid var(--xred)}
+/* 合併出貨申請 */
+.mergebox{border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.mg-t{margin:0;font-weight:700;color:var(--fg)}
+.mg-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.mg-row input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.mg-no{font-weight:700;overflow-wrap:anywhere}
+.mg-gr{color:var(--muted);font-size:13px}
+.mg-row .pill{margin-left:auto}
+.mg-req{font-size:13px;color:var(--fg);display:flex;flex-direction:column;gap:4px}
+.mg-req b{color:var(--accent)}
+.mergebox textarea{border:1px solid var(--line);background:var(--surface);padding:10px 12px;width:100%;resize:vertical}
 </style>
 </head>
 <body>
@@ -716,6 +770,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 <div class="payremind" id="payRemind" role="alert" hidden></div></header>
 
 <main class="wrap">
+  <div class="closeremind" id="closeRemind" role="status" hidden></div>
   <section class="intro">
     <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
@@ -763,6 +818,7 @@ const CONFIG = {
   RULE2_FROM: "2026-12-18 18:00",
   DEFAULT_PAY_HOURS: 24,
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
+  CLOSE_REMIND_HOURS: 72,        // 團剩下幾小時內截止，就在頁面最上方顯示「截止提醒」（72＝3 天）
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
   STAGES: ["已下單", "等待發貨", "已到集運", "已到貨"],
   AFTER_ORDER_NOTE: "商品會依到貨時間分批通知你到賣貨便下單，不同商品的到貨時間不同。",
@@ -852,6 +908,22 @@ function dueOf(o){
   return t ? dueFrom(t) : 0;
 }
 const isSoon = due => due > Date.now() && due - Date.now() <= CONFIG.PAY_REMIND_HOURS*3600e3;
+// 即將截止的團：頁面最上方顯示公告（CONFIG.CLOSE_REMIND_HOURS 內截止、且還買得到的品項）
+function renderCloseRemind(){
+  const box = $("#closeRemind"); if(!box) return;
+  const th = CONFIG.CLOSE_REMIND_HOURS*3600e3, now = Date.now(), m = {};
+  products.forEach(p=>{
+    if(stOf(p)!=="開團中" || !p.end) return;
+    const left = p.end - now; if(left<=0 || left>th) return;
+    const g = grpKey(p); if(!m[g] || p.end<m[g]) m[g] = p.end;
+  });
+  const list = Object.keys(m).map(g=>({g, end:m[g]})).sort((a,b)=>a.end-b.end);
+  if(!list.length){ box.hidden = true; box.innerHTML = ""; box.dataset.key = ""; return; }
+  const key = list.map(x=>x.g+"|"+x.end).join(";");
+  if(box.dataset.key === key) return;
+  box.dataset.key = key; box.hidden = false;
+  box.innerHTML = `<b class="cr-t">截止提醒</b>` + list.slice(0,3).map(x=>`<div class="cr-row"><span class="cr-nm">${esc(x.g)}</span><span class="cr-tm">${when(x.end)} 截止・剩 <b class="cd" data-t="${x.end}">${countdown(x.end)}</b></span><button type="button" data-grp="${esc(x.g)}">去看看</button></div>`).join("") + (list.length>3 ? `<div class="cr-more">另有 ${list.length-3} 個團即將截止，請看下方開團一覽</div>` : "");
+}
 function renderRemind(){
   const box = $("#payRemind"), list = dueList.filter(x=>isSoon(x.due)).sort((a,b)=>a.due-b.due);
   if(!list.length){ box.hidden = true; box.innerHTML = ""; box.dataset.key = ""; return; }
@@ -1103,7 +1175,7 @@ function renderOverview(){
     (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
 }
 function renderGrid(){
-  renderStatus(); renderOverview();
+  renderStatus(); renderOverview(); renderCloseRemind();
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
   const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -1223,6 +1295,7 @@ function breakdown(items){
         :`<p class="hint">${esc(CONFIG.FULLPAY_NOTE)}</p>`);
 }
 const GIFT_ICON = '<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>';
+const XGIFT_DONE = '<svg class="xgift" viewBox="0 0 120 150" aria-hidden="true"><ellipse cx="60" cy="144" rx="34" ry="4" fill="currentColor" opacity=".08"/><g class="xg-ball"><circle cx="60" cy="70" r="18" fill="var(--xgreen)"/><path class="xg-ck" d="M51 70l6 7 11-14" fill="none" stroke="var(--xgreen-fg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></g><g class="xg-box"><rect x="30" y="100" width="60" height="40" fill="var(--xred)"/><rect x="30" y="122" width="60" height="18" fill="#000" opacity=".16"/><rect x="54" y="100" width="12" height="40" fill="#d9a441"/></g><g class="xg-lid"><rect x="26" y="88" width="68" height="14" fill="var(--xred)"/><rect x="26" y="88" width="68" height="14" fill="#fff" opacity=".12"/><rect x="54" y="88" width="12" height="14" fill="#d9a441"/><path d="M60 88C52 72 38 78 46 87C50 91 57 89 60 88C63 89 70 91 74 87C82 78 68 72 60 88Z" fill="none" stroke="#e6c46a" stroke-width="3.5" stroke-linejoin="round"/></g></svg>';   // 送出訂單成功的禮物盒動畫（只在聖誕期間顯示）
 function updateBadge(){
   const n = cartItems().reduce((s,x)=>s+x.q,0);
   $("#cartN").textContent = n;
@@ -1427,7 +1500,7 @@ async function submitOrder(e){
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   addOrder(orderNo, email, gk);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b"><div class="done"><div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
+    <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
       ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
@@ -1503,15 +1576,16 @@ function renderLookup(msg){
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
         ${hist}
-        <div class="lmodes" role="tablist"><button type="button" class="lmode on" data-lm="no">訂單編號＋信箱</button><button type="button" class="lmode" data-lm="who">沒有編號？用姓名／IG</button></div>
+        <div class="lmodes" role="tablist"><button type="button" class="lmode on" data-lm="no">訂單編號＋信箱</button><button type="button" class="lmode" data-lm="who">沒有編號？用姓名＋信箱</button></div>
         <div id="lmNo">
           <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off"></div>
           <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
         </div>
         <div id="lmWho" hidden>
           <div class="f"><label for="lName">訂購人姓名</label><input id="lName" autocomplete="off" maxlength="40" placeholder="下單時填的姓名"></div>
-          <div class="f"><label for="lIg">IG／Threads 帳號</label><input id="lIg" autocomplete="off" autocapitalize="none" placeholder="@你的帳號（回報匯款時填的）"></div>
-          <p class="hint">姓名和 IG／Threads 擇一填寫即可；兩個都填，查到的機會更高也更準確。</p>
+          <div class="f"><label for="lWEmail">下單時填寫的信箱</label><input id="lWEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
+          <div class="f"><label for="lIg">IG／Threads 帳號（選填）</label><input id="lIg" autocomplete="off" autocapitalize="none" placeholder="@你的帳號（回報匯款時填的）"></div>
+          <p class="hint">姓名和信箱都要填寫；有同名訂單時，加填 IG／Threads 帳號會查得更準確。</p>
         </div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
       </div>
@@ -1527,18 +1601,17 @@ function renderLookup(msg){
 async function doLookup(e){
   e.preventDefault();
   const who = !$("#lmWho").hidden, err = $("#lErr");
-  const no = $("#lNo").value.trim(), email = $("#lEmail").value.trim();
+  const no = $("#lNo").value.trim(), email = (who ? $("#lWEmail") : $("#lEmail")).value.trim();
   const name = $("#lName").value.trim(), ig = $("#lIg").value.trim().replace(/^@+/, "");
-  if(who){ if(!name && !ig){ err.textContent = "請至少填寫姓名或 IG／Threads 帳號其中一項。"; return; } }
+  if(who){ if(!name || !email){ err.textContent = "請填寫訂購人姓名和下單時的信箱。"; return; } }
   else if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
   if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
   const b = $("#lBtn"); b.disabled = true; b.textContent = "查詢中…"; err.textContent = "";
   try{
-    const body = who ? {action:"lookup", name, ig} : {action:"lookup", orderNo:no, email};
+    const body = who ? {action:"lookup", name, ig, email} : {action:"lookup", orderNo:no, email};
     const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)});
     const j = await r.json();
-    if(!j.ok) throw new Error(j.error || (who ? "找不到符合的訂單，請確認姓名或帳號是否與下單時相同" : "查詢失敗"));
-    if(who){ showOrder(j.order, ""); return; }   // 不經信箱查到的訂單：不寫入瀏覽器紀錄（沒有信箱，之後無法用編號＋信箱再查）
+    if(!j.ok) throw new Error(j.error || (who ? "找不到符合的訂單，請確認姓名和信箱是否與下單時相同" : "查詢失敗"));
     mergeOrders(j.order, email);
     noteDue(j.order, email);
     showOrder(j.order, email);
@@ -1683,7 +1756,72 @@ function orderBlocks(o){
         ${noteBox(x)}
       </div>`).join("");
 }
+/* ---- 合併出貨申請：不同團、發貨時間差不多的訂單，可勾選一起出貨（後端 action: "mergeShip"） ---- */
+let shownOrder = null;
+const SHIPPED_RE = /已出貨|已寄出|已送達|已完成|已取貨/;
+function allOrdersOf(o){
+  const raw = Array.isArray(o.orders) && o.orders.length ? o.orders.slice() : [o];
+  if(!raw.some(x=>x.orderNo===o.orderNo)) raw.unshift(o);
+  const seen = new Set();
+  return raw.filter(x=>{ if(!x.orderNo || seen.has(x.orderNo)) return false; seen.add(x.orderNo); return true; });
+}
+function getMerges(){ try{ return JSON.parse(localStorage.getItem("shop_merge")||"[]"); }catch(e){ return []; } }
+// 已申請過的合併出貨（伺服器回傳的 mergeReq ＋ 這個瀏覽器送出的紀錄）
+function mergeReqsOf(o){
+  const nosAll = new Set(allOrdersOf(o).map(x=>x.orderNo)), reqs = [], seenReq = new Set();
+  (Array.isArray(o.mergeReq) ? o.mergeReq : []).concat(getMerges().filter(r=>Array.isArray(r.nos) && r.nos.every(n=>nosAll.has(n)))).forEach(r=>{
+    const nos = (r.nos||[]).map(String), k = nos.slice().sort().join("|");
+    if(nos.length<2 || seenReq.has(k)) return; seenReq.add(k); reqs.push({nos, status:r.status||"審核中"});
+  });
+  return reqs;
+}
+// 合併出貨：買家自己到賣貨便下單。申請中先等通知；通過後到貨只下一張訂單，備註欄填這幾筆訂單編號
+function mergeNotice(o, email){
+  if(!email) return "";
+  return mergeReqsOf(o).filter(r=>!/無法|取消/.test(r.status)).map(r=>{
+    const list = r.nos.join("、");
+    return /已合併/.test(r.status)
+      ? `<div class="pay" style="margin-top:8px"><b>合併出貨已通過：${esc(list)}</b>\n這幾筆到貨後，只要到賣貨便下一張訂單，備註欄請填寫 ${esc(list)}，我們會一起出貨。</div><button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(list)}" style="margin-top:8px">複製這幾筆訂單編號</button>`
+      : `<div class="pay" style="margin-top:8px"><b>合併出貨審核中：${esc(list)}</b>\n確認結果前，這幾筆請先不要到賣貨便下單，我們會通知你。</div>`;
+  }).join("");
+}
+function mergeBox(o, email){
+  if(!email) return "";   // 沒有信箱可驗證就不開放申請
+  const all = allOrdersOf(o), nosAll = new Set(all.map(x=>x.orderNo));
+  const canMerge = all.filter(x=>{ const t = String(x.payStatus||"")+String(x.shipStatus||""); return !/取消/.test(t) && !SHIPPED_RE.test(String(x.shipStatus||"")); });
+  if(canMerge.length<2) return "";
+  // 已經申請過的（伺服器回傳的 mergeReq ＋ 這個瀏覽器送出的紀錄）
+  const reqs = mergeReqsOf(o);
+  const locked = new Set(); reqs.forEach(r=>{ if(!/無法|取消/.test(r.status)) r.nos.forEach(n=>locked.add(n)); });
+  const free = canMerge.filter(x=>!locked.has(x.orderNo));
+  const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b></div>`).join("")}</div>` : "";
+  const form = free.length>=2 ? `<p class="hint">不同團的商品如果發貨時間差不多，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
+      <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}</label>`).join("")}</div>
+      <textarea id="mgNote" rows="2" maxlength="200" placeholder="備註（選填）"></textarea>
+      <p class="err" id="mgErr" role="alert"></p>
+      <button class="btn" type="button" id="mgBtn" data-act="mergeship">送出合併出貨申請</button>` : "";
+  if(!reqHtml && !form) return "";
+  return `<div class="mergebox"><p class="mg-t">合併出貨申請</p>${reqHtml}${form}</div>`;
+}
+async function submitMerge(){
+  const o = shownOrder && shownOrder.o, email = shownOrder && shownOrder.email; if(!o || !email) return;
+  const err = $("#mgErr"), btn = $("#mgBtn");
+  const nos = [...document.querySelectorAll(".mg-ck:checked")].map(x=>x.value);
+  if(nos.length<2){ err.textContent = "請至少勾選 2 筆訂單。"; return; }
+  if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
+  btn.disabled = true; btn.textContent = "送出中…"; err.textContent = "";
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"mergeShip", orderNo:o.orderNo, email, nos, note:($("#mgNote").value||"").trim()})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "申請失敗");
+    const have = getMerges(); have.push({nos, t:Date.now()});
+    try{ localStorage.setItem("shop_merge", JSON.stringify(have.slice(-20))); }catch(e){}
+    toast("已送出合併出貨申請");
+    showOrder(o, email);
+  }catch(ex){ btn.disabled = false; btn.textContent = "送出合併出貨申請"; err.textContent = friendlyErr(ex.message, "目前送出人數很多，請稍後再試一次"); }
+}
 function showOrder(o, email){
+  shownOrder = {o, email};
   const nl = orderNosFor(o, email), nos = nl.nos;
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
@@ -1699,7 +1837,9 @@ function showOrder(o, email){
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
+      ${mergeNotice(o, email)}
       ${sellerBox(o, nos, nl)}
+      ${mergeBox(o, email)}
       ${orderBlocks(o)}
     </div>
     <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
@@ -1761,6 +1901,7 @@ document.addEventListener("click", e=>{
   if(a==="cart"){ coGrp = null; renderCart(); }
   if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
+  if(a==="mergeship") submitMerge();
   if(a==="checkout"){ coGrp = null; renderCheckout(); }
 });
 $("#grid").addEventListener("scroll", e=>{
@@ -1800,7 +1941,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   setInterval(()=>{
     const s = products.map(saleState).join();
     if(s !== lastStates) renderGrid();
-    renderRemind();
+    renderRemind(); renderCloseRemind();
     document.querySelectorAll(".cd").forEach(el=>{ el.textContent = countdown(+el.dataset.t); });
   }, 1000);
 })();
