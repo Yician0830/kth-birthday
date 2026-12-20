@@ -598,12 +598,19 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
 .tl8 li.bad b{font-size:16px;font-weight:900}
 .tl8 li.now::before,.tl8 li.bad::before{top:7px}
 .tl8 li.now:nth-child(4)::after{bottom:-29px}
+/* 優化：目前這一步改成實心圓點＋外圈脈動（比虛線框清楚），並尊重「減少動態」設定 */
+.tl8 li.now i{border:5px solid var(--accent);background:var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent)}
+.tl8 li span{white-space:normal}
+@media (prefers-reduced-motion:no-preference){
+  .tl8 li.now i{animation:tlpulse 1.8s ease-out infinite}
+  @keyframes tlpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
+}
 </style>
 </head>
 <body>
 <header class="top"><div class="bar">
   <h1 class="brand" id="brand">BTS周邊代購/販售</h1>
-  <div class="acts"><button class="cart-btn" id="openWish">許願</button><button class="cart-btn" id="openLookup">查詢訂單</button>
+  <div class="acts"><button class="cart-btn" id="openNotice">須知</button><button class="cart-btn" id="openWish">許願</button><button class="cart-btn" id="openLookup">查詢訂單</button>
     <button class="cart-btn" id="openCart" aria-label="開啟購物車">購物車 <span class="n" id="cartN">0</span></button></div>
 </div>
 <div class="payremind" id="payRemind" role="alert" hidden></div></header>
@@ -1164,6 +1171,7 @@ function consentText(items){
     `請於${payWithin(Date.now(), gk)}完成匯款並回報，逾期訂單將自動取消`,
     full ? "本團需先付全額，商品運回後另補國際運費" : "尾款到貨時另外收取",
     "預購／代購商品下單後不接受取消或更換款式",
+    "商品一經向官方下單，不接受退款或棄單（官方缺貨、代購失敗除外），商品到貨後請務必到賣貨便下單取貨",
     "姓名需與收件（賣貨便）姓名相同"
   ];
   return `<br>${parts.map((x,i)=>`${i+1}. ${esc(x)}`).join("<br>")}`;
@@ -1297,6 +1305,26 @@ async function submitOrder(e){
     <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
 }
 
+/* ---- 購買須知 ---- */
+// 內容寫在這裡，要改文字直接改 CONFIG_NOTICE（每一項：t＝標題、d＝內容，d 可用 \n 換行）
+const CONFIG_NOTICE = [
+  {t:"付款與對帳", d:`下單後 ${CONFIG.DEFAULT_PAY_HOURS} 小時內匯款並填寫匯款回報表單（附帳號末五碼）；有截團時間的團，最晚到截團時間為止。\n逾期未付款，訂單會自動取消。\n收到款項、完成對帳後，訂單狀態才會顯示「已付款(完成對帳)」。`},
+  {t:"尾款與運費", d:`每個團的付款方式不同，以該團的「匯款方式」為準：\n・先扣尾款的團：下單時先扣 ${CONFIG.BALANCE} 元尾款，商品到貨後在賣貨便另外收取。\n・先付全額的團：商品運回台灣後，再補國際運費，屆時會另外通知你到賣貨便下單支付。`},
+  {t:"預購與代購", d:`預購、代購商品下單後，不接受取消或更換款式，請確認款式、數量再結帳。\n商品一經向官方下單（訂單進度顯示「已下單」後），不接受退款或棄單；到貨後請務必到賣貨便下單並取貨。\n唯一的例外是官方缺貨、代購失敗，會退還該項商品的金額（見第 6 項）。\n商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。`},
+  {t:"訂單進度", d:`用右上角「查詢訂單」就能看到最新進度：\n訂單成立 → 付款對帳 → 代購下單 → 等待出貨 → 已到集運（待運回）→ 運回中 → 已到台灣 → 已出貨。\n「未出貨」是正常的，代表商品還在代購、運送途中，目前不需要任何動作。`},
+  {t:"到貨與賣貨便", d:`商品會依到貨時間分批通知，不同商品到貨時間不同。\n商品運回台灣後，會寄信通知你到賣貨便下單取貨。下單時備註欄請填寫你的訂單編號，收件姓名需與訂購人姓名相同。`},
+  {t:"缺貨或代購失敗", d:`如果官方缺貨、限購或代購失敗，只會退該項商品的金額，訂單裡其他商品照常處理。\n我會寄信通知你，請依信中說明回覆退款資料；退款狀態也會顯示在「查詢訂單」頁面。`},
+  {t:"商品瑕疵或寄錯", d:`收到商品請全程錄影開箱（含外包裝與出貨標籤）。\n如果發現瑕疵、缺件或寄錯商品，請在收到商品後 7 天內，附上開箱影片和照片聯絡我們；沒有開箱影片或超過 7 天，恐無法協助處理。`}
+];
+function renderNotice(){
+  openSheet(`<div class="sheet-h"><h3>購買須知</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <div class="sheet-b" style="display:flex;flex-direction:column;gap:14px;padding-top:16px">
+      ${CONFIG_NOTICE.map((n,i)=>`<section><p style="margin:0 0 4px;font-weight:700;color:var(--fg)">${i+1}. ${esc(n.t)}</p><p class="desc" style="margin:0;white-space:pre-line">${esc(n.d)}</p></section>`).join("")}
+      <p class="hint" style="margin:0">還有疑問，歡迎直接聯絡我。</p>
+    </div>
+    <div class="sheet-f"><button class="btn" data-act="close">我知道了</button></div>`);
+}
+
 /* ---- 許願 ---- */
 function renderWish(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_wish")||"{}"); }catch(e){}
@@ -1382,7 +1410,7 @@ async function doLookup(e){
 function pill(t){
   const v = String(t||"—");
   // 灰色：已取消；橘色：待取貨；紅色：需要買家處理；綠色：已付款、已出貨等完成狀態；其餘用橘色
-  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已下單/.test(v) ? "ok" : "warn";
+  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已下單|已退款/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
 }
 function mergeOrders(o, email){ // 查詢成功時，把伺服器回傳的同信箱訂單併入這個瀏覽器的紀錄（換手機也能找回其他筆）
@@ -1426,7 +1454,7 @@ function orderTimeline(x){
   const sub = [
     md ? `${+md[1]}/${+md[2]}` : "",
     paid ? "已完成" : issue ? "帳款有問題" : /已付款/.test(pay) ? "對帳中" : "待付款",
-    ordered ? "已下單 " + rest : (paid ? "等待下一批" : ""),
+    ordered ? "已下單\n" + rest : (paid ? "等待下一批" : ""),
     "等待中",
     atHub ? "待運回" : "尚未到集運",
     returning ? "運送中" : "尚未運回",
@@ -1445,7 +1473,7 @@ function orderTimeline(x){
       s = (i<=2 || ordered) ? sub[i] : "";
     }
     const bad = isCur && i===1 && issue;
-    return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t}</b><span>${esc(s)}</span></li>`;
+    return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t}</b><span>${esc(s).replace(/\n/g,"<br>")}</span></li>`;
   }).join("");
   return `<ol class="tl tl8" aria-label="訂單進度">${items}</ol>`;
 }
@@ -1458,6 +1486,17 @@ function dueRow(x){
 function noteBox(x){
   if(!x.sellerNote) return "";
   return `<div class="snote"><p class="snote-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>賣家備註</p><p class="snote-t">${esc(x.sellerNote)}</p></div>`;
+}
+// 有商品缺貨／官方下單失敗：列出缺貨的品項、應退金額與退款狀態（資料來自試算表「缺貨明細」「退款狀態」欄）
+function failBox(x){
+  const f = Array.isArray(x.failed) ? x.failed : [];
+  if(!f.length) return "";
+  const amt = Number(x.refundAmt)||0, st = String(x.refundStatus||"待退款");
+  return `<div class="snote" style="border-color:var(--danger)"><p class="snote-h" style="color:var(--danger)">有商品缺貨／下單失敗</p>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${f.map(i=>`<div class="sum" style="align-items:flex-start;gap:10px"><span class="desc" style="color:var(--muted);text-decoration:line-through">${esc(i.text)}</span><span class="pill bad" style="white-space:nowrap">${esc(i.reason||"缺貨")}</span></div>`).join("")}</div>
+    <div class="sum" style="margin-top:8px"><span>應退金額</span><b style="color:var(--fg)">${fmt(amt)}</b></div>
+    <div class="sum"><span>退款狀態</span>${pill(st)}</div>
+    <p class="hint" style="margin:6px 0 0">訂單裡其他商品照常處理。退款方式請看信箱收到的通知信，或直接聯絡我們。</p></div>`;
 }
 function orderSums(x){
   return `<div class="sum"><span>商品總額</span><span>${fmt(x.total)}</span></div>
@@ -1503,6 +1542,7 @@ function orderBlocks(o){
         ${giftOf(x)?`<p class="bonus" style="margin:0">🎁 獲得贈品：${esc(giftOf(x))}</p>`:""}
         ${orderSums(x)}
         ${dueRow(x)}
+        ${failBox(x)}
         ${noteBox(x)}
       </div>`).join("");
 }
@@ -1518,6 +1558,7 @@ function showOrder(o, email){
       ${dueRow(o)}
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
+      ${((Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo)) ? "" : failBox(o)}
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
@@ -1593,6 +1634,7 @@ $("#grid").addEventListener("scroll", e=>{
 }, true);
 $("#openCart").onclick = renderCart;
 $("#openLookup").onclick = ()=>renderLookup();
+$("#openNotice").onclick = ()=>renderNotice();
 $("#openWish").onclick = ()=>renderWish();
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
 
