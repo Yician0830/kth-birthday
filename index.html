@@ -759,6 +759,12 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .mg-req{font-size:13px;color:var(--fg);display:flex;flex-direction:column;gap:4px}
 .mg-req b{color:var(--accent)}
 .mergebox textarea{border:1px solid var(--line);background:var(--surface);padding:10px 12px;width:100%;resize:vertical}
+.mg-ar{flex-basis:100%;padding-left:26px;font-size:12px;color:var(--muted)}
+.mg-ar.warn{color:var(--warn)}
+.lkhelp{margin-top:12px;padding:12px;border:1px dashed var(--line);display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.lkhelp b{color:var(--fg)}
+.lk-links{display:flex;flex-wrap:wrap;gap:4px 14px}
+.lk-links a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1326,6 +1332,26 @@ async function copyText(txt){
 }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2400); }
 
+/* 聖誕：加入購物車時，按鈕周圍迸出幾顆小星星，購物車按鈕輕輕彈一下（只在聖誕期間，偏好減少動態的人不顯示） */
+function cartBurst(btn){
+  if(!document.documentElement.classList.contains("xmas") || !btn || !btn.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = btn.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2, cols = ["var(--xred)","var(--xgreen)","#e6c46a","var(--accent)"];
+  for(let i=0;i<9;i++){
+    const a = Math.PI + Math.random()*Math.PI, d = 30 + Math.random()*36, dx = Math.cos(a)*d, dy = Math.sin(a)*d, sz = 6 + Math.random()*5, rot = (Math.random()-.5)*160;
+    const el = document.createElement("i");
+    el.setAttribute("aria-hidden","true");
+    el.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:${sz}px;height:${sz}px;pointer-events:none;z-index:30;background:${cols[i%cols.length]};clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)`;
+    document.body.appendChild(el);
+    const an = el.animate([
+      {transform:"translate(-50%,-50%) scale(.3)", opacity:1},
+      {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${rot}deg) scale(1.1)`, opacity:1, offset:.55},
+      {transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy+16}px)) rotate(${rot*1.4}deg) scale(.4)`, opacity:0}
+    ], {duration:650 + Math.random()*250, easing:"ease-out", fill:"both"});
+    an.onfinish = () => el.remove();
+  }
+  const cb = $("#openCart");
+  if(cb && cb.animate) cb.animate([{transform:"scale(1)"},{transform:"scale(1.12)"},{transform:"scale(1)"}], {duration:320, delay:260, easing:"ease-out"});
+}
 function add(id,opt){
   const p = products.find(x=>x.id===id); if(!p) return;
   if(saleState(p)!=="live"){ toast("目前不在販售時間"); return; }
@@ -1337,6 +1363,7 @@ function add(id,opt){
   cart[k]=cur+1; save(); updateBadge();
   if(wasEmpty) renderCart();   // 只有購物車第一次放入商品才自動打開
   else toast(`已加入：${p.name}${opt?"｜"+opt:""}（共 ${cartItems().reduce((s,x)=>s+x.q,0)} 件）`);
+  return true;
 }
 function setQty(k,q){
   const {id,opt} = splitKey(k), p = products.find(x=>x.id===id);
@@ -1588,6 +1615,7 @@ function renderLookup(msg){
           <p class="hint">姓名和信箱都要填寫；有同名訂單時，加填 IG／Threads 帳號會查得更準確。</p>
         </div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
+        ${contactHint()}
       </div>
       <div class="sheet-f"><button class="btn" id="lBtn" type="submit">查詢</button></div>
     </form>`);
@@ -1597,6 +1625,15 @@ function renderLookup(msg){
     document.querySelectorAll(".lmode").forEach(x=>x.classList.toggle("on", x===b));
     $("#lmNo").hidden = who; $("#lmWho").hidden = !who; $("#lErr").textContent = "";
   }; });
+}
+// 查詢訂單：忘記訂單編號或信箱時的聯絡提示（聯絡方式取自 CONFIG.CONTACT）
+function contactHint(){
+  const c = CONFIG.CONTACT || {}, links = [];
+  if(c.ig) links.push(`<a href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">Instagram @${esc(c.ig)}</a>`);
+  if(c.threads) links.push(`<a href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">Threads @${esc(c.threads)}</a>`);
+  if(c.email) links.push(`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`);
+  if(!links.length) return "";
+  return `<div class="lkhelp"><b>忘記訂單編號或信箱？</b><span>請聯絡我們協助查詢，並提供訂購人姓名和 IG／Threads 帳號：</span><span class="lk-links">${links.join("")}</span></div>`;
 }
 async function doLookup(e){
   e.preventDefault();
@@ -1785,6 +1822,12 @@ function mergeNotice(o, email){
       : `<div class="pay" style="margin-top:8px"><b>合併出貨審核中：${esc(list)}</b>\n確認結果前，這幾筆請先不要到賣貨便下單，我們會通知你。</div>`;
   }).join("");
 }
+// 分批到貨：合併勾選列顯示這筆訂單有幾項已到貨（已到貨的商品若已到賣貨便下單，就無法再合併）
+function arrivalLine(x){
+  if(!Array.isArray(x.items) || !x.items.length) return "";
+  const n = x.items.filter(it=>it.state==="notified").length;
+  return n ? `<span class="mg-ar warn">已到貨 ${n}／${x.items.length} 項（已到賣貨便下單的商品無法合併）</span>` : `<span class="mg-ar">商品尚未到貨</span>`;
+}
 function mergeBox(o, email){
   if(!email) return "";   // 沒有信箱可驗證就不開放申請
   const all = allOrdersOf(o), nosAll = new Set(all.map(x=>x.orderNo));
@@ -1796,7 +1839,7 @@ function mergeBox(o, email){
   const free = canMerge.filter(x=>!locked.has(x.orderNo));
   const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b></div>`).join("")}</div>` : "";
   const form = free.length>=2 ? `<p class="hint">不同團的商品如果發貨時間差不多，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
-      <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}</label>`).join("")}</div>
+      <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}${arrivalLine(x)}</label>`).join("")}</div>
       <textarea id="mgNote" rows="2" maxlength="200" placeholder="備註（選填）"></textarea>
       <p class="err" id="mgErr" role="alert"></p>
       <button class="btn" type="button" id="mgBtn" data-act="mergeship">送出合併出貨申請</button>` : "";
@@ -1890,7 +1933,7 @@ document.addEventListener("click", e=>{
   if(t.classList.contains("chip")){ activeCat=t.dataset.c; renderChips(); renderGrid(); return; }
   if(t.classList.contains("wl")){ renderWait(t.dataset.id); return; }
   if(t.classList.contains("arr")){ const sl=t.closest(".thumb").querySelector(".slides"); if(sl) sl.scrollBy({left:Number(t.dataset.dir)*sl.clientWidth,behavior:"smooth"}); return; }
-  if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); add(t.dataset.id, sl?sl.value:""); return; }
+  if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); if(add(t.dataset.id, sl?sl.value:"")) cartBurst(t); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
   if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
