@@ -605,6 +605,25 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
   .tl8 li.now i{animation:tlpulse 1.8s ease-out infinite}
   @keyframes tlpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 9px transparent}}
 }
+/* 圓形圓點：完成＝實心圓＋白色勾勾，進行中＝粗框圓＋外圈脈動，未到＝空心灰圓 */
+.tl8 li i{border-radius:50%!important;width:16px;height:16px;margin-bottom:8px}
+.tl8 li.done i::after{content:"";position:absolute;left:4px;top:1.5px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tl8 li.now i{width:20px;height:20px;border-width:5px}
+.tl8 li.bad i{width:20px;height:20px}
+/* 頂端按鈕：購物車是主要動作（實心），須知／許願／查詢訂單是次要（無框文字按鈕） */
+.acts{align-items:center;gap:4px}
+.acts .cart-btn{border-color:transparent;background:transparent;box-shadow:none;font-weight:500;color:var(--muted);padding:7px 10px}
+.acts .cart-btn:hover{background:var(--lilac-soft);border-color:transparent;color:var(--accent)}
+.acts #openCart{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700;padding:7px 14px;margin-left:6px}
+.acts #openCart:hover{background:color-mix(in srgb,var(--accent) 86%,#000);border-color:transparent;color:var(--accent-fg)}
+.acts #openCart .n{background:var(--accent-fg);color:var(--accent)}
+/* 商品說明：標題與內容分欄 */
+.dl{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.dr{display:grid;grid-template-columns:4.6em 1fr;gap:8px;font-size:13px;line-height:1.65;color:var(--fg)}
+.dr b{color:var(--muted);font-weight:700;font-size:12px;padding-top:1px;letter-spacing:.02em}
+.dr span{overflow-wrap:anywhere}
+.dr.one{grid-template-columns:1fr}
+@media (max-width:640px){.dr{grid-template-columns:1fr;gap:1px}.dr b{padding-top:0}}
 </style>
 </head>
 <body>
@@ -922,8 +941,17 @@ function renderStatus(){
 }
 /* ---- 團的出貨進度 ---- */
 const stageIdx = p => CONFIG.STAGES.indexOf(String(p.progress||""));
+// 商品說明：每一行「標題：內容」拆成左右兩欄（例如 內含／預購特典／特別說明），比一整段長句好讀；沒有冒號的行照原樣顯示
+function descHtml(d){
+  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length) return "";
+  return `<div class="dl">${lines.map(l=>{
+    const m = l.match(/^([^：:]{1,8})[：:]\s*(.+)$/);
+    return m ? `<div class="dr"><b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : `<div class="dr one"><span>${esc(l)}</span></div>`;
+  }).join("")}</div>`;
+}
 function stageBar(p){
-  if(!p.progress) return "";
+  if(!p.progress || p.progress==="開團中") return "";   // 「開團中」從卡片本身（能不能按「加入」）就看得出來，不重複顯示
   const i = stageIdx(p);
   const dots = i<0 ? "" : `<div class="pg" role="img" aria-label="進度：${esc(p.progress)}">${CONFIG.STAGES.map((s,k)=>`<i class="${k<i?"done":k===i?"now":""}"></i>`).join("")}</div>`;
   return `<div class="pgbox">${dots}<p class="pg-t">${esc(p.progress)}</p></div>`;
@@ -1017,7 +1045,7 @@ function renderGrid(){
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
-      ${p.description?`<p class="desc">${esc(p.description)}</p>`:""}
+      ${descHtml(p.description)}
       ${sel}
       ${limLine}
       ${activeGrp ? "" : payLine(p)}
@@ -1313,7 +1341,7 @@ const CONFIG_NOTICE = [
   {t:"預購與代購", d:`預購、代購商品下單後，不接受取消或更換款式，請確認款式、數量再結帳。\n商品一經向官方下單（訂單進度顯示「已下單」後），不接受退款或棄單；到貨後請務必到賣貨便下單並取貨。\n唯一的例外是官方缺貨、代購失敗，會退還該項商品的金額（見第 6 項）。\n商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。`},
   {t:"訂單進度", d:`用右上角「查詢訂單」就能看到最新進度：\n訂單成立 → 付款對帳 → 代購下單 → 等待出貨 → 已到集運（待運回）→ 運回中 → 已到台灣 → 已出貨。\n「未出貨」是正常的，代表商品還在代購、運送途中，目前不需要任何動作。`},
   {t:"到貨與賣貨便", d:`商品會依到貨時間分批通知，不同商品到貨時間不同。\n商品運回台灣後，會寄信通知你到賣貨便下單取貨。下單時備註欄請填寫你的訂單編號，收件姓名需與訂購人姓名相同。`},
-  {t:"缺貨或代購失敗", d:`如果官方缺貨、限購或代購失敗，只會退該項商品的金額，訂單裡其他商品照常處理。\n我會寄信通知你，請依信中說明回覆退款資料；退款狀態也會顯示在「查詢訂單」頁面。`},
+  {t:"缺貨或代購失敗", d:`如果官方缺貨、限購或代購失敗，只會退該項商品的金額，訂單裡其他商品照常處理。\n我會寄信通知你，請依信中說明回覆退款資料，確認資料後 1 天內會完成退款；退款狀態也會顯示在「查詢訂單」頁面。`},
   {t:"商品瑕疵或寄錯", d:`收到商品請全程錄影開箱（含外包裝與出貨標籤）。\n如果發現瑕疵、缺件或寄錯商品，請在收到商品後 7 天內，附上開箱影片和照片聯絡我們；沒有開箱影片或超過 7 天，恐無法協助處理。`}
 ];
 function renderNotice(){
