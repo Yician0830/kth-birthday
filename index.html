@@ -570,25 +570,34 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
 .tl li.bad span{color:var(--danger);font-weight:700}
 .xmas header.top{padding-top:16px}   /* 聖誕帽的位置，避免被頁面上緣切到 */
 /* ===== /專業版 v4 ===== */
-/* ===== 最終覆蓋：商品圖維持原本比例與大小，寬度填滿、高度自動；不內縮、不裁切、不留白 ===== */
-.thumb,.thumb:has(img){aspect-ratio:auto;background:none}
-.thumb:not(:has(img)){aspect-ratio:5/7;background:var(--lilac-soft)}
-.thumb img{position:static;inset:auto;width:100%;height:auto;object-fit:initial;filter:none;display:block}
-.thumb .slides{position:static;inset:auto;width:100%;height:auto;align-items:flex-start}
-.thumb .slides img{position:static;flex:none;width:100%;height:auto;align-self:flex-start}
-/* ===== 訂單進度 8 步：寬螢幕橫排，窄螢幕直排 ===== */
-.tl8 li b{font-size:11.5px}
-.tl8 li span{font-size:10.5px}
-@media (max-width:640px){
-  .tl8{flex-direction:column;gap:0;padding:12px 4px}
-  .tl8 li{display:grid;grid-template-columns:14px 84px 1fr;column-gap:10px;align-items:center;text-align:left;padding:0 0 12px}
-  .tl8 li:last-child{padding-bottom:0}
-  .tl8 li i{margin:0}
-  .tl8 li span{margin-top:0}
-  .tl8 li+li::before{top:-12px;bottom:auto;left:6px;right:auto;width:2px;height:calc(100% - 0px);transform:none;height:12px}
-  .tl8 li.done+li::before{background:var(--accent)}
-  .tl8 li.done+li.now::before{background:repeating-linear-gradient(180deg,var(--accent) 0 4px,transparent 4px 8px)}
-}
+/* ===== 最終覆蓋：同一列的圖片區等高（以該列最高的圖為準，JS 設定高度），圖片放大填滿、置中 ===== */
+.thumb,.thumb:has(img),.thumb:not(:has(img)){aspect-ratio:1/1;background:var(--lilac-soft);position:relative}
+.thumb[style*="height"]{aspect-ratio:auto}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:none;display:block}
+.thumb .slides{position:absolute;inset:0;width:100%;height:100%}
+.thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:cover}
+/* ===== 訂單進度 8 步：分兩行（4＋4），中間用箭頭連接，目前這一步加粗放大 ===== */
+.tl8{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:44px;padding:18px 0 16px}
+.tl8 li{padding:0 4px}
+.tl8 li i{width:14px;height:14px;margin:0 auto 8px}
+.tl8 li b{font-size:13px}
+.tl8 li span{font-size:11.5px}
+/* 箭頭取代原本的連接線 */
+.tl8 li+li::before{content:"→";top:-2px;left:-50%;right:50%;height:auto;background:none;color:var(--line);font-size:17px;line-height:18px;font-weight:700;text-align:center;z-index:2}
+.tl8 li.done+li::before,.tl8 li.done+li.now::before{background:none;color:var(--accent)}
+.tl8 li:nth-child(5)::before{content:none}
+/* 第一行最後一步 → 第二行第一步 */
+.tl8 li:nth-child(4)::after{content:"↙";position:absolute;left:50%;bottom:-33px;transform:translateX(-50%);font-size:17px;line-height:18px;font-weight:700;color:var(--line)}
+.tl8 li.done:nth-child(4)::after{color:var(--accent)}
+/* 目前這一步：放大、加粗、有底色 */
+.tl8 li.now{background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:10px;padding:8px 4px 6px;margin:-8px 0 -6px}
+.tl8 li.now i{width:18px;height:18px;margin-bottom:6px}
+.tl8 li.now b{font-size:16px;font-weight:900;color:var(--accent)}
+.tl8 li.now span{font-size:13px;font-weight:800;color:var(--accent)}
+.tl8 li.bad{background:color-mix(in srgb,var(--danger) 9%,transparent);border-radius:10px;padding:8px 4px 6px;margin:-8px 0 -6px}
+.tl8 li.bad b{font-size:16px;font-weight:900}
+.tl8 li.now::before,.tl8 li.bad::before{top:7px}
+.tl8 li.now:nth-child(4)::after{bottom:-29px}
 </style>
 </head>
 <body>
@@ -1020,25 +1029,36 @@ function renderGrid(){
   lastStates = products.map(saleState).join();
   fitThumbs(list);
 }
-/* 以最長（高寬比最大）的圖為準，所有圖片區統一高度，其餘圖片置中完整顯示 */
+/* 同一列的圖片區等高：以該列「最高」的圖為準，其餘圖片放大填滿（超出的邊緣裁掉） */
 const _ratio = {};
+function fitRows(){
+  const grid = $("#grid"); if(!grid) return;
+  const cards = [...grid.querySelectorAll(".card")];
+  const rows = new Map();
+  cards.forEach(cd => {
+    const th = cd.querySelector(".thumb"); if(!th) return;
+    th.style.height = "";
+    const w = th.clientWidth; if(!w) return;
+    let r = 0;
+    th.querySelectorAll("img").forEach(im => { const v = _ratio[im.getAttribute("src")]; if(v > r) r = v; });
+    r = Math.min(r, 2.2);
+    const key = cd.offsetTop;
+    const row = rows.get(key) || { h: 0, ths: [] };
+    row.h = Math.max(row.h, w * r); row.ths.push(th); rows.set(key, row);
+  });
+  rows.forEach(row => { if(row.h > 0) row.ths.forEach(th => { th.style.height = Math.round(row.h) + "px"; }); });
+}
+window.addEventListener("resize", () => { clearTimeout(fitRows._t); fitRows._t = setTimeout(fitRows, 120); });
 function fitThumbs(list){
   const urls = [...new Set(list.flatMap(imgsOf))];
-  const apply = () => {
-    let max = 0;
-    urls.forEach(u => { if(_ratio[u] > max) max = _ratio[u]; });
-    if(!max) return;
-    max = Math.min(Math.max(max, 1), 1.4);          // 最矮不低於正方形、最高 1:1.4（太高會裁掉太多）
-    $("#grid").style.setProperty("--thumb-ar", (1/max).toFixed(4));
-  };
   urls.forEach(u => {
     if(_ratio[u] !== undefined) return;
     _ratio[u] = 0;
     const im = new Image();
-    im.onload = () => { _ratio[u] = im.naturalHeight / (im.naturalWidth||1); apply(); };
+    im.onload = () => { _ratio[u] = im.naturalHeight / (im.naturalWidth||1); fitRows(); };
     im.src = u;
   });
-  apply();
+  fitRows();
 }
 /* ---- 前 N 名限定贈品 ----
    商品卡：試算表 bonus 欄（贈品名稱）＋ bonus_qty 欄（剩餘份數，Apps Script 以 bonusLeft 回傳）。
