@@ -557,18 +557,38 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
 .tl li{position:relative;flex:1;min-width:0;text-align:center;padding:0 2px}
 .tl li+li::before{content:"";position:absolute;top:5px;left:-50%;right:50%;height:2px;background:var(--line)}
 .tl li.done+li::before{background:var(--accent)}
+.tl li.done+li.now::before{background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 8px)}
 .tl i{display:block;position:relative;z-index:1;width:12px;height:12px;margin:0 auto 7px;background:var(--surface);border:2px solid var(--line)}
 .tl li.done i{background:var(--accent);border-color:var(--accent)}
-.tl li.now i{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.tl li.now i{border-style:dashed;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 .tl li.bad i{background:var(--danger);border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent)}
 .tl b{display:block;font-size:12.5px;line-height:1.3;color:var(--muted);font-weight:700}
-.tl li.done b,.tl li.now b{color:var(--fg)}
+.tl li.done b{color:var(--fg)}
 .tl li.bad b{color:var(--danger)}
 .tl span{display:block;margin-top:2px;font-size:11.5px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
 .tl li.now span{color:var(--accent);font-weight:700}
 .tl li.bad span{color:var(--danger);font-weight:700}
 .xmas header.top{padding-top:16px}   /* 聖誕帽的位置，避免被頁面上緣切到 */
 /* ===== /專業版 v4 ===== */
+/* ===== 最終覆蓋：商品圖維持原本比例與大小，寬度填滿、高度自動；不內縮、不裁切、不留白 ===== */
+.thumb,.thumb:has(img){aspect-ratio:auto;background:none}
+.thumb:not(:has(img)){aspect-ratio:5/7;background:var(--lilac-soft)}
+.thumb img{position:static;inset:auto;width:100%;height:auto;object-fit:initial;filter:none;display:block}
+.thumb .slides{position:static;inset:auto;width:100%;height:auto;align-items:flex-start}
+.thumb .slides img{position:static;flex:none;width:100%;height:auto;align-self:flex-start}
+/* ===== 訂單進度 8 步：寬螢幕橫排，窄螢幕直排 ===== */
+.tl8 li b{font-size:11.5px}
+.tl8 li span{font-size:10.5px}
+@media (max-width:640px){
+  .tl8{flex-direction:column;gap:0;padding:12px 4px}
+  .tl8 li{display:grid;grid-template-columns:14px 84px 1fr;column-gap:10px;align-items:center;text-align:left;padding:0 0 12px}
+  .tl8 li:last-child{padding-bottom:0}
+  .tl8 li i{margin:0}
+  .tl8 li span{margin-top:0}
+  .tl8 li+li::before{top:-12px;bottom:auto;left:6px;right:auto;width:2px;height:calc(100% - 0px);transform:none;height:12px}
+  .tl8 li.done+li::before{background:var(--accent)}
+  .tl8 li.done+li.now::before{background:repeating-linear-gradient(180deg,var(--accent) 0 4px,transparent 4px 8px)}
+}
 </style>
 </head>
 <body>
@@ -1008,7 +1028,7 @@ function fitThumbs(list){
     let max = 0;
     urls.forEach(u => { if(_ratio[u] > max) max = _ratio[u]; });
     if(!max) return;
-    max = Math.min(Math.max(max, 1), 2.2);          // 最矮不低於正方形、最高 1:2.2
+    max = Math.min(Math.max(max, 1), 1.4);          // 最矮不低於正方形、最高 1:1.4（太高會裁掉太多）
     $("#grid").style.setProperty("--thumb-ar", (1/max).toFixed(4));
   };
   urls.forEach(u => {
@@ -1342,7 +1362,7 @@ async function doLookup(e){
 function pill(t){
   const v = String(t||"—");
   // 灰色：已取消；橘色：待取貨；紅色：需要買家處理；綠色：已付款、已出貨等完成狀態；其餘用橘色
-  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /未付款|未出貨|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已下單/.test(v) ? "ok" : "warn";
+  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已下單/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
 }
 function mergeOrders(o, email){ // 查詢成功時，把伺服器回傳的同信箱訂單併入這個瀏覽器的紀錄（換手機也能找回其他筆）
@@ -1370,19 +1390,44 @@ function orderTimeline(x){
   if(/取消/.test(pay+ship)) return "";
   const issue = /有問題/.test(pay), paid = /已付款/.test(pay) && /完成對帳/.test(pay) && !issue;
   const ordered = paid && /已下單/.test(pro);
-  const finished = /已出貨|已寄出|已送達|已完成|已取貨/.test(ship);
+  const fin = /已出貨|已寄出|已送達|已完成|已取貨/.test(ship);
   const partial = /部分/.test(ship) && /到貨/.test(ship);
-  const arrived = finished || (/到貨/.test(ship) && !partial && !/未到貨|尚未到貨/.test(ship));
+  const inTW = !partial && (/已到台灣|到貨待下單/.test(ship) || (/到貨/.test(ship) && !/未到貨|尚未到貨/.test(ship)));
+  const returning = /運回中/.test(ship);
+  const atHub = !returning && /已到集運|待運回/.test(ship);
+  // n = 已完成的步驟數；第 n 步（從 0 算）就是目前進行中的那一步
+  // 步驟：0 訂單成立 1 付款對帳 2 代購下單 3 等待出貨 4 已到集運(待運回) 5 運回中 6 已到台灣 7 已出貨
+  let n = 1; if(paid) n = 2; if(ordered) n = 3;
+  if(ordered || fin){
+    if(fin) n = 8; else if(inTW) n = 7; else if(partial) n = 6; else if(returning || atHub) n = 5;
+  }
   const md = String(x.time||"").match(/\d{4}-(\d{2})-(\d{2})/);
-  const steps = [
-    {t:"訂單成立", s: md ? `${+md[1]}/${+md[2]}` : "", done:true},
-    {t:"付款對帳", s: paid ? "已完成" : issue ? "帳款有問題" : /已付款/.test(pay) ? "對帳中" : "待付款", done:paid, bad:issue},
-    {t:"代購下單", s: ordered ? pro.split("｜").slice(1).join(" ") : (paid ? "等待下一批" : ""), done:ordered},
-    {t:"商品到貨", s: arrived ? "已到貨" : partial ? "部分到貨" : "", done:arrived},
-    {t:"賣貨便", s: finished ? "已完成" : (arrived || partial) ? "請下單" : "", done:finished}
+  const rest = pro.split("｜").slice(1).join(" ");
+  const sub = [
+    md ? `${+md[1]}/${+md[2]}` : "",
+    paid ? "已完成" : issue ? "帳款有問題" : /已付款/.test(pay) ? "對帳中" : "待付款",
+    ordered ? "已下單 " + rest : (paid ? "等待下一批" : ""),
+    "等待中",
+    atHub ? "待運回" : "尚未到集運",
+    returning ? "運送中" : "尚未運回",
+    partial ? "部分到貨" : "尚未到台灣",
+    inTW ? "請到賣貨便下單" : "尚未出貨"
   ];
-  const cur = steps.findIndex(z=>!z.done);
-  return `<ol class="tl" aria-label="訂單進度">${steps.map((z,i)=>`<li class="${z.done?"done":i===cur?(z.bad?"bad":"now"):""}"${i===cur?' aria-current="step"':""}><i></i><b>${z.t}</b><span>${esc(z.s)}</span></li>`).join("")}</ol>`;
+  const doneSub = ["", "已完成", "", "", atHub ? "待運回" : "", "", "", "已出貨"];
+  const labels = ["訂單成立","付款對帳","代購下單","等待出貨","已到集運","運回中","已到台灣","已出貨"];
+  const cur = n >= 8 ? -1 : n;
+  const items = labels.map((t,i)=>{
+    const done = i < n;
+    const isCur = i === cur;
+    let s = done ? (i===0 ? sub[0] : i===2 ? sub[2] : i===1 ? sub[1] : doneSub[i]) : "";
+    if(isCur){
+      // 還沒付款／對帳前，後面的步驟不顯示說明，避免誤會
+      s = (i<=2 || ordered) ? sub[i] : "";
+    }
+    const bad = isCur && i===1 && issue;
+    return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t}</b><span>${esc(s)}</span></li>`;
+  }).join("");
+  return `<ol class="tl tl8" aria-label="訂單進度">${items}</ol>`;
 }
 function dueRow(x){
   const due = isUnpaid(x) ? dueOf(x) : 0;
@@ -1452,6 +1497,7 @@ function showOrder(o, email){
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       ${dueRow(o)}
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
