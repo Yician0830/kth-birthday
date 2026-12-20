@@ -624,13 +624,94 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
 .dr span{overflow-wrap:anywhere}
 .dr.one{grid-template-columns:1fr}
 @media (max-width:640px){.dr{grid-template-columns:1fr;gap:1px}.dr b{padding-top:0}}
+/* 頂端按鈕美化：線條圖示＋文字；次要按鈕滑過有底線色塊，購物車是帶陰影的實心主按鈕 */
+.acts{gap:2px}
+.acts .cart-btn{white-space:nowrap;gap:6px;padding:8px 10px;font-size:14px;letter-spacing:.02em;transition:background .15s,color .15s,transform .1s}
+.acts .cart-btn svg{width:17px;height:17px;flex:none;opacity:.85}
+.acts .cart-btn:active{transform:translateY(1px)}
+.acts #openCart{gap:7px;padding:8px 14px;margin-left:8px;box-shadow:0 8px 18px -10px var(--accent),inset 0 -2px 0 rgba(0,0,0,.18)}
+.acts #openCart svg{opacity:1}
+.acts #openCart .n{min-width:20px;height:20px;font-size:12px}
+@media (max-width:420px){
+  .acts .cart-btn{padding:8px 7px;font-size:13px;gap:4px}
+  .acts .cart-btn svg{width:15px;height:15px}
+  .acts .cart-btn:not(#openCart) svg{display:none}
+  .acts #openCart{padding:8px 11px;margin-left:4px}
+}
+/* 排隊動畫：一排人往門口前進，「你」在隊伍最後面慢慢往前 */
+.qtrack{height:72px;margin:18px 0 8px;overflow:visible}
+.qtrack svg{display:block;width:100%;height:100%;overflow:visible}
+.qtrack .ql{stroke:var(--line);stroke-width:2}
+.qtrack .qd{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:2}
+.qtrack .qk{fill:var(--accent)}
+.qtrack .qm{fill:var(--muted);opacity:.7}
+.qtrack .qa{fill:var(--accent)}
+.qtrack .qyou{fill:var(--accent);font-size:11px;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+  .qtrack .qg{animation:qadv 4.2s ease-in-out infinite}
+  .qtrack .qm,.qtrack .qa{animation:qbob2 .6s ease-in-out infinite alternate}
+  .qtrack .qm:nth-of-type(2n){animation-delay:.2s}
+  @keyframes qadv{0%,10%{transform:translateX(0);opacity:1}55%,82%{transform:translateX(50px);opacity:1}93%{transform:translateX(50px);opacity:0}94%{transform:translateX(0);opacity:0}100%{transform:translateX(0);opacity:1}}
+  @keyframes qbob2{from{transform:translateY(0)}to{transform:translateY(-2.5px)}}
+}
+/* 手機底部購物車列（只在窄螢幕、購物車有商品時出現） */
+.cartbar{display:none}
+@media (max-width:720px){
+  .cartbar{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -10px 28px -16px rgba(36,26,61,.35)}
+  .cartbar[hidden]{display:none}
+  .cb-t{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+  .cb-t b{font-size:13px;color:var(--muted);font-weight:500}
+  .cb-t span{font-size:19px;font-weight:700;color:var(--fg)}
+  .cb-go{flex:none;min-height:44px;padding:0 28px;border:0;background:var(--accent);color:var(--accent-fg);font-size:16px;font-weight:700;cursor:pointer}
+  .cb-go:active{transform:translateY(1px)}
+  body.has-bar main.wrap{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  body.has-bar .toast{bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  body.has-bar .snowtoggle{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+/* ===== 設計規則（紙本文具風）：暖米白底＋純白卡片＋紫色只給可操作的東西；狀態色低飽和、全站統一 ===== */
+:root{
+  --bg:#f7f4ef; --surface:#ffffff; --line:#e4ded3; --fg:#2a2140; --muted:#6a6178;
+  --lilac-soft:#f1ecf8;                       /* 標籤、選中列用的淡紫 */
+  --ok:#3f7656; --warn:#9a6a14; --danger:#a63f38;   /* 完成＝灰綠、待處理＝琥珀、問題／已結束＝磚紅 */
+  --fs-title:22px; --fs-card:16px; --fs-body:14px; --fs-small:12px;   /* 字級四級 */
+  --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px;                  /* 間距 */
+  --shadow-1:0 1px 2px rgba(42,33,64,.08);                           /* 唯一的陰影 */
+}
+body{background:var(--bg)}
+header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
+.card{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+.card:hover{box-shadow:var(--shadow-1)}
+.acts #openCart{box-shadow:var(--shadow-1),inset 0 -2px 0 rgba(0,0,0,.16)}
+.tag{box-shadow:none}
+.tag.out{background:var(--danger)}
+.name{font-size:var(--fs-card)}
+.desc,.dr{font-size:var(--fs-body)}
+.dr b,.cat,.hint,.tl8 li span,.qmeta{font-size:var(--fs-small)}
+.tl8 li span{color:var(--muted)}
+#grid{gap:var(--sp-3)}
+/* 聯絡按鈕縮小：一行顯示（圖示＋帳號），平台名稱留給螢幕閱讀器 */
+.ct-title{margin-bottom:8px;font-size:13px}
+.ct-row{gap:8px}
+.ct{gap:6px;padding:6px 12px 6px 10px}
+.ct svg{width:16px;height:16px}
+.ct b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ct i{font-size:13px;color:var(--fg)}
+@media (max-width:480px){   /* 手機：聯絡方式全部只顯示圖示（平台名稱留給螢幕閱讀器），點了直接開啟 */
+  .ct i{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ct{padding:10px 14px;gap:0}
+  .ct svg{width:20px;height:20px}
+  .ct-row{flex-wrap:nowrap;gap:12px}
+}
+.cb-go{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.cb-go svg{width:19px;height:19px}
 </style>
 </head>
 <body>
 <header class="top"><div class="bar">
   <h1 class="brand" id="brand">BTS周邊代購/販售</h1>
-  <div class="acts"><button class="cart-btn" id="openNotice">須知</button><button class="cart-btn" id="openWish">許願</button><button class="cart-btn" id="openLookup">查詢訂單</button>
-    <button class="cart-btn" id="openCart" aria-label="開啟購物車">購物車 <span class="n" id="cartN">0</span></button></div>
+  <div class="acts"><button class="cart-btn" id="openNotice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>須知</span></button><button class="cart-btn" id="openWish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>查詢訂單</span></button>
+    <button class="cart-btn" id="openCart" aria-label="開啟購物車"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>購物車</span> <span class="n" id="cartN">0</span></button></div>
 </div>
 <div class="payremind" id="payRemind" role="alert" hidden></div></header>
 
@@ -876,18 +957,31 @@ async function fetchLive(){
   if(!j.ok) throw new Error(j.error || "fail");
   return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)}));
 }
+let loadFailed = false;   // 商品清單讀取失敗（不顯示範例商品，避免買家對假商品下單）
 async function loadProducts(){
+  loadFailed = false;
   // 優先讀 Apps Script（庫存即時），失敗才退回試算表發布的 CSV
-  if(CONFIG.ORDER_API_URL){ try{ products = await fetchLive(); return; }catch(e){} }
+  if(CONFIG.ORDER_API_URL){ try{ products = await fetchLive(); $("#notice").hidden = true; return; }catch(e){} }
   if(!CONFIG.SHEET_CSV_URL){ products = SAMPLE; $("#notice").hidden=false; $("#notice").textContent="目前顯示範例商品。請依說明設定 SHEET_CSV_URL 與 ORDER_API_URL。"; return; }
   try{
     const r = await fetch(CONFIG.SHEET_CSV_URL, {cache:"no-store"});
     if(!r.ok) throw new Error(r.status);
     products = rowsToProducts(parseCSV(await r.text()));
+    $("#notice").hidden = true;
   }catch(e){
-    products = SAMPLE; $("#notice").hidden=false; $("#notice").textContent="商品清單暫時讀取失敗，顯示的是範例商品，請稍後重新整理。";
+    products = []; loadFailed = true;
+    const n = $("#notice"); n.hidden = false;
+    n.innerHTML = `商品清單暫時讀不到，請按「重新載入」，或稍後再試。<br><button class="btn ghost" type="button" id="reloadBtn" style="margin-top:10px">重新載入</button>`;
+    $("#reloadBtn").onclick = reloadProducts;
   }
 }
+async function reloadProducts(){
+  const b = $("#reloadBtn"); if(b){ b.disabled = true; b.textContent = "載入中…"; }
+  await loadProducts();
+  renderChips(); renderGrid(); updateBadge(); afterLoadUi();
+  if(loadFailed && $("#reloadBtn")) $("#reloadBtn").textContent = "還是讀不到，再試一次";
+}
+function afterLoadUi(){ const em = $("#empty"); if(em && loadFailed) em.hidden = true; if(loadFailed) { const ov = $("#ov"); if(ov) ov.hidden = true; } }
 /* 每 20 秒背景更新庫存與販售狀態 */
 async function refreshLive(){
   if(!CONFIG.ORDER_API_URL || document.hidden) return;
@@ -897,6 +991,7 @@ async function refreshLive(){
     const next = await fetchLive();
     if(JSON.stringify(next) === JSON.stringify(products)) return;
     products = next;
+    if(loadFailed){ loadFailed = false; $("#notice").hidden = true; }
     const notes = reconcileCart();
     if(activeCat!=="全部" && !products.some(x=>x.category===activeCat)) activeCat="全部";
     renderChips(); renderGrid();
@@ -1127,7 +1222,22 @@ function breakdown(items){
     + (bal?`<p class="hint">尾款 ${fmt(bal)} 不包含在這次匯款內，到貨時會另外通知收取。同一個團的尾款只收一次，如果這個信箱之前在這個團已經下過單，這筆會改為全額匯款，實際金額以送出後顯示的為準。</p>`
         :`<p class="hint">${esc(CONFIG.FULLPAY_NOTE)}</p>`);
 }
-function updateBadge(){ $("#cartN").textContent = cartItems().reduce((s,x)=>s+x.q,0); }
+const GIFT_ICON = '<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>';
+function updateBadge(){
+  const n = cartItems().reduce((s,x)=>s+x.q,0);
+  $("#cartN").textContent = n;
+  // 手機底部購物車列：購物車有商品時浮在畫面下方，不用滑回頂端就能結帳
+  let bar = $("#cartBar");
+  if(!bar){
+    bar = document.createElement("div"); bar.id = "cartBar"; bar.className = "cartbar"; bar.hidden = true;
+    bar.innerHTML = `<div class="cb-t"><b id="cbN"></b><span id="cbS"></span></div><button class="cb-go" type="button" id="cbGo">${document.documentElement.classList.contains("xmas") ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GIFT_ICON}</svg>` : ""}去結帳</button>`;
+    document.body.appendChild(bar);
+    $("#cbGo").onclick = () => renderCart();
+  }
+  bar.hidden = n === 0;
+  document.body.classList.toggle("has-bar", n > 0);
+  if(n > 0){ $("#cbN").textContent = `購物車 ${n} 件`; $("#cbS").textContent = fmt(subtotal()); }
+}
 // 伺服器忙碌或連線失敗時，瀏覽器丟出的是英文技術訊息（例如 Failed to fetch）；統一換成買家看得懂的中文
 function friendlyErr(m, fallback){ m = String(m||""); return /[\u4e00-\u9fff]/.test(m) ? m : (fallback || "目前下單人數很多，請稍後再按一次送出"); }
 function copyAcctBtn(){
@@ -1245,8 +1355,7 @@ function showQueue(state){
   if(!q){
     q = document.createElement("div"); q.id = "queue"; q.className = "queue"; q.setAttribute("role","alertdialog"); q.setAttribute("aria-live","polite");
     q.innerHTML = `<div class="qbox"><h3>排隊入場中</h3><p>目前下單人數很多，系統會自動幫你重新送出訂單</p>
-      <div class="qtrack" aria-hidden="true"><span class="qp"></span><span class="qp"></span><span class="qp"></span><span class="door"></span></div>
-      <div class="qbar" aria-hidden="true"></div>
+      <div class="qtrack" aria-hidden="true"><svg viewBox="0 0 300 64" preserveAspectRatio="xMidYMax meet"><line x1="0" y1="59" x2="300" y2="59" class="ql"/><rect x="258" y="12" width="32" height="47" class="qd"/><circle cx="283" cy="37" r="2.2" class="qk"/><g class="qg"><g transform="translate(24,0)"><g class="qa"><text x="0" y="11" text-anchor="middle" class="qyou">你</text><circle cx="0" cy="24" r="6.5"/><path d="M-10 58v-15a10 10 0 0 1 20 0v15z"/></g></g><g transform="translate(74,0)"><g class="qm"><circle cx="0" cy="24" r="6.5"/><path d="M-10 58v-15a10 10 0 0 1 20 0v15z"/></g></g><g transform="translate(124,0)"><g class="qm"><circle cx="0" cy="24" r="6.5"/><path d="M-10 58v-15a10 10 0 0 1 20 0v15z"/></g></g><g transform="translate(174,0)"><g class="qm"><circle cx="0" cy="24" r="6.5"/><path d="M-10 58v-15a10 10 0 0 1 20 0v15z"/></g></g><g transform="translate(224,0)"><g class="qm"><circle cx="0" cy="24" r="6.5"/><path d="M-10 58v-15a10 10 0 0 1 20 0v15z"/></g></g></g></svg></div>
       <p class="qmeta" id="qMeta"></p>
       <p class="qwarn">請勿關閉或重新整理此頁面</p>
       <button class="btn ghost" id="qCancel" type="button" style="margin-top:16px">取消排隊</button></div>`;
@@ -1485,7 +1594,7 @@ function orderTimeline(x){
     ordered ? "已下單\n" + rest : (paid ? "等待下一批" : ""),
     "等待中",
     atHub ? "待運回" : "尚未到集運",
-    returning ? "運送中" : "尚未運回",
+    returning ? "運送中" : "",   // 已到集運時，上一格已經寫「待運回」，這格不重複
     partial ? "部分到貨" : "尚未到台灣",
     inTW ? "請到賣貨便下單" : "尚未出貨"
   ];
@@ -1680,8 +1789,9 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   }
   if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
   load(); await loadProducts();
-  Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
-  renderChips(); renderGrid(); updateBadge();
+  if(!loadFailed) Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
+  renderChips(); renderGrid(); updateBadge(); afterLoadUi();
+  if(loadFailed){ let tries = 0; const t = setInterval(async()=>{ if(!loadFailed || ++tries > 3){ clearInterval(t); return; } await reloadProducts(); }, 5000); }   // 讀取失敗時自動再試 3 次
   (function tick(){ setTimeout(async()=>{ await refreshLive(); tick(); }, 35000 + Math.random()*25000); })(); // 每 35～60 秒（錯開時間）更新庫存
   checkDue();
   setInterval(checkDue, 5*60000);   // 每 5 分鐘確認付款狀態
@@ -1699,6 +1809,8 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   const mode = CONFIG.XMAS || "auto", now = new Date(), mo = now.getMonth()+1, d = now.getDate();
   if(!(mode==="on" || (mode==="auto" && (mo===12 || (mo===1 && d<=2))))) return;
   document.documentElement.classList.add("xmas");
+  // 聖誕期間：購物車圖示換成禮物盒
+  const hs = document.querySelector("#openCart svg"); if(hs) hs.innerHTML = GIFT_ICON;
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;      // 偏好減少動態的人不顯示飄雪
   let enabled = true; try{ enabled = localStorage.getItem("shop_snow")!=="off"; }catch(e){}
   const cv = document.createElement("canvas"); cv.className = "snow"; cv.setAttribute("aria-hidden","true");
