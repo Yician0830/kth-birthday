@@ -824,6 +824,15 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 @keyframes sleighbob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-5px) rotate(1deg)}}
 @keyframes legswing{from{transform:rotate(-16deg)}to{transform:rotate(16deg)}}
 }
+/* 複製訂單編號、上次查詢、已截止商品變淡 */
+.onorow{display:inline-flex;align-items:center;gap:8px}
+.cpbtn{border:1px solid var(--line);background:var(--surface);color:var(--accent);padding:1px 10px;font-size:12px;font-weight:700;line-height:1.7;border-radius:0}
+.cpbtn:hover{border-color:var(--accent)}
+.btn.lastq{width:100%;margin-top:12px;border-radius:0;letter-spacing:.04em}
+.ohist.last{border-color:var(--accent);color:var(--accent);font-weight:700}
+.card.ended .thumb img{opacity:.45;filter:grayscale(.75);transition:opacity .25s,filter .25s}
+.card.ended .name{color:var(--muted)}
+.card.ended:hover .thumb img{opacity:.9;filter:none}
 </style>
 </head>
 <body>
@@ -1273,7 +1282,7 @@ function renderGrid(){
     const img = ims.length>1
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
       : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
-    return `<article class="card" id="card-${esc(p.id)}">
+    return `<article class="card${st==="ended"?" ended":""}" id="card-${esc(p.id)}">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
@@ -1658,8 +1667,9 @@ async function doWish(e){
 /* ---- 訂單查詢 ---- */
 function renderLookup(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
-  const orders = getOrders();
-  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><button type="button" class="mg-undo" data-act="clearhist" style="margin-top:10px">清除紀錄</button><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱，或用姓名／IG／Threads 查詢。</p>` : "";
+  const orders = getOrders().slice().sort((a,b)=>(b.no===last.no)-(a.no===last.no));   // 上次查詢的排第一個
+  const quick = (last.no && last.email) ? `<button type="button" class="btn lastq" data-ono="${esc(last.no)}" data-oemail="${esc(last.email)}">查看上次的訂單　${esc(last.no)}</button>` : "";
+  const hist = orders.length ? quick + `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist${o.no===last.no?" last":""}" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${o.no===last.no?"上次・":""}${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><button type="button" class="mg-undo" data-act="clearhist" style="margin-top:10px">清除紀錄</button><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱，或用姓名／IG／Threads 查詢。</p>` : "";
   openSheet(`<div class="sheet-h"><h3>查詢訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
@@ -1710,6 +1720,7 @@ async function doLookup(e){
     const j = await r.json();
     if(!j.ok) throw new Error(j.error || (who ? "找不到符合的訂單，請確認姓名和信箱是否與下單時相同" : "查詢失敗"));
     mergeOrders(j.order, email);
+    try{ if(j.order && j.order.orderNo) localStorage.setItem("shop_last", JSON.stringify({no:j.order.orderNo, email})); }catch(e){}   // 記住最近一次查詢的訂單
     noteDue(j.order, email);
     showOrder(j.order, email);
   }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = friendlyErr(ex.message, "目前查詢人數很多，請稍後再試一次"); }
@@ -1784,6 +1795,9 @@ function orderTimeline(x){
     if(isCur){ cap = t + (s ? "・" + String(s).replace(/\n/g," ") : ""); capBad = bad; }
     return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t}</b><span>${esc(s).replace(/\n/g,"<br>")}</span></li>`;
   }).join("");
+  // 預計到貨：後端回傳的 eta（例如 2027-01-15）只取到月份；已出貨就不用再顯示
+  const etaTxt = (x.eta && cur>=0 && !capBad) ? "預計 " + String(x.eta).slice(0,7).replace("-","/") + " 到貨" : "";
+  if(etaTxt && cap) cap += "・" + etaTxt;
   return `<ol class="tl tl8" aria-label="訂單進度">${items}</ol>${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}`;
 }
 function dueRow(x){
@@ -1996,7 +2010,7 @@ function showOrder(o, email){
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
       ${(Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo) ? "" : orderTimeline(o)}
-      <div class="sum"><span>訂單編號</span><b style="color:var(--fg)">${esc(o.orderNo)}</b></div>
+      <div class="sum"><span>訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(o.orderNo)}</b><button type="button" class="cpbtn" data-copy="ono" data-ono-text="${esc(o.orderNo)}" aria-label="複製訂單編號">複製</button></span></div>
       <div class="sum"><span>訂購人</span><span>${esc(o.name||"—")}</span></div>
       <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
@@ -2064,6 +2078,7 @@ document.addEventListener("click", e=>{
   if(t.classList.contains("add")){ const sl=[...document.querySelectorAll("select.opt")].find(x=>x.dataset.id===t.dataset.id); if(add(t.dataset.id, sl?sl.value:"")) cartBurst(t); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
+  if(t.dataset.copy==="ono"){ copyText(t.dataset.onoText).then(ok=>{ toast(ok ? "已複製訂單編號" : "複製失敗，請長按編號手動複製"); if(ok){ const o0=t.textContent; t.textContent="已複製"; setTimeout(()=>{ t.textContent=o0; },1400); } }); return; }
   if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
   const a=t.dataset.act;
