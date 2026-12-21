@@ -780,7 +780,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .mg-undo{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:2px;padding:0;font-size:12px}
 
 /* 訂單進度：橫向單排步驟條（方形節點＋連接線），目前步驟的說明放在下方一行，省空間 */
-ol.tl8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));row-gap:0;margin:6px 0 0;padding:14px 0 12px;border-bottom:0}
+ol.tl8{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));row-gap:16px;margin:6px 0 0;padding:14px 0 12px;border-bottom:0}
 ol.tl8 li,ol.tl8 li.now,ol.tl8 li.bad{display:block;position:relative;min-width:0;margin:0;padding:0 1px;text-align:center;background:none;border-radius:0}
 ol.tl8 li::before{content:none!important}
 ol.tl8 li::after{content:""!important;position:absolute!important;left:50%!important;right:auto!important;top:9px!important;bottom:auto!important;width:100%!important;height:2px!important;transform:none!important;background:var(--line);font-size:0!important}
@@ -814,6 +814,11 @@ ol.tl8 li:nth-child(5){--d:0.24s}
 ol.tl8 li:nth-child(6){--d:0.30s}
 ol.tl8 li:nth-child(7){--d:0.36s}
 ol.tl8 li:nth-child(8){--d:0.42s}
+ol.tl8 li:nth-child(9){--d:0.48s}
+ol.tl8 li:nth-child(10){--d:0.54s}
+ol.tl8 li:nth-child(5)::after{content:none!important}   /* 第一列最後一格不往右畫線 */
+ol.tl8 li b{font-size:12.5px}
+ol.tl8 li.now b,ol.tl8 li.bad b{font-size:13px}
 ol.tl8 li{animation:tlin .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
 ol.tl8 li.done::after{animation:tlline .4s ease-out both;animation-delay:calc(var(--d,0s) + .15s)}
 ol.tl8 li.done i::after{animation:tlpop .4s ease-out both;animation-delay:calc(var(--d,0s) + .12s)}
@@ -1880,16 +1885,18 @@ function orderTimeline(x){
   if(/取消/.test(pay+ship)) return "";
   const issue = /有問題/.test(pay), paid = /已付款/.test(pay) && /完成對帳/.test(pay) && !issue;
   const ordered = paid && /已下單/.test(pro);
-  const fin = /已出貨|已寄出|已送達|已完成|已取貨/.test(ship);
+  const got = /已領貨|已取貨|已完成/.test(ship);   // 買家已領貨
+  const fin = got || /已出貨|已寄出|已送達/.test(ship);
+  const ready = !fin && /待出貨/.test(ship);   // 買家已在賣貨便下單，等賣家寄出
   const partial = /部分/.test(ship) && /到貨/.test(ship);
   const inTW = !partial && (/已到台灣|到貨待下單/.test(ship) || (/到貨/.test(ship) && !/未到貨|尚未到貨/.test(ship)));
   const returning = /運回中/.test(ship);
   const atHub = !returning && /已到集運|待運回/.test(ship);
   // n = 已完成的步驟數；第 n 步（從 0 算）就是目前進行中的那一步
-  // 步驟：0 訂單成立 1 付款對帳 2 代購下單 3 等待出貨 4 已到集運(待運回) 5 運回中 6 已到台灣 7 已出貨
+  // 步驟：0 訂單成立 1 付款對帳 2 代購下單 3 等待出貨 4 已到集運(待運回) 5 運回中 6 已到台灣 7 已下單待出貨 8 已出貨 9 已領貨
   let n = 1; if(paid) n = 2; if(ordered) n = 3;
-  if(ordered || fin){
-    if(fin) n = 8; else if(inTW) n = 7; else if(partial) n = 6; else if(returning || atHub) n = 5;
+  if(ordered || fin || ready){
+    if(got) n = 10; else if(fin) n = 8; else if(ready) n = 7; else if(inTW) n = 6; else if(partial) n = 6; else if(returning || atHub) n = 5;
   }
   const md = String(x.time||"").match(/\d{4}-(\d{2})-(\d{2})/);
   const rest = pro.split("｜").slice(1).join(" ");
@@ -1900,12 +1907,13 @@ function orderTimeline(x){
     "等待中",
     atHub ? "待運回" : "尚未到集運",
     returning ? "運送中" : "",   // 已到集運時，上一格已經寫「待運回」，這格不重複
-    partial ? "部分到貨" : "尚未到台灣",
-    inTW ? "請到賣貨便下單" : "尚未出貨"
+    partial ? "部分到貨" : inTW ? "請到賣貨便下單" : "尚未到台灣",
+    ready ? "等待寄出" : "",
+    fin ? "尚未取貨" : ""
   ];
-  const doneSub = ["", "已完成", "", "", atHub ? "待運回" : "", "", "", "已出貨"];
-  const labels = ["訂單成立","付款對帳","代購下單","等待出貨","已到集運","運回中","已到台灣","已出貨"];
-  const cur = n >= 8 ? -1 : n;
+  const doneSub = ["", "已完成", "", "", atHub ? "待運回" : "", "", "", "", "已出貨", "已領貨"];
+  const labels = ["訂單成立","付款對帳","代購下單","等待出貨","已到集運","運回中","已到台灣","已下單待出貨","已出貨","已領貨"];
+  const cur = n >= labels.length ? -1 : n;
   let cap = "", capBad = false;
   const items = labels.map((t,i)=>{
     const done = i < n;
@@ -1917,7 +1925,7 @@ function orderTimeline(x){
     }
     const bad = isCur && i===1 && issue;
     if(isCur){ cap = t + (s ? "・" + String(s).replace(/\n/g," ") : ""); capBad = bad; }
-    return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t}</b><span>${esc(s).replace(/\n/g,"<br>")}</span></li>`;
+    return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t.replace("已下單待","已下單<br>待")}</b><span>${esc(s).replace(/\n/g,"<br>")}</span></li>`;
   }).join("");
   // 預計到貨：後端回傳的 eta（例如 2027-01-15）只取到月份；已出貨就不用再顯示
   let etaTxt = "";
@@ -1998,7 +2006,7 @@ function orderBlocks(o){
 }
 /* ---- 合併出貨申請：不同團、發貨時間差不多的訂單，可勾選一起出貨（後端 action: "mergeShip"） ---- */
 let shownOrder = null;
-const SHIPPED_RE = /已出貨|已寄出|已送達|已完成|已取貨/;
+const SHIPPED_RE = /已出貨|已寄出|已送達|已完成|已取貨|已領貨/;
 function allOrdersOf(o){
   const raw = Array.isArray(o.orders) && o.orders.length ? o.orders.slice() : [o];
   if(!raw.some(x=>x.orderNo===o.orderNo)) raw.unshift(o);
