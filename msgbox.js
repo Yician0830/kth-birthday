@@ -17,8 +17,8 @@
   const st = document.createElement("style");
   // 注意：index.html 有 *{border-radius:0!important}，所以圓角都要加 !important 才會生效
   st.textContent = `
-/* 電腦版：有聊天室的訂單狀態視窗加寬，快速提問按鈕才不會被擠到 */
-@media (min-width:720px){.sheet:has(.msgbox){width:560px}}
+/* 電腦版：有聊天室的訂單狀態視窗、查詢訂單視窗加寬，快速提問按鈕才不會被擠到 */
+@media (min-width:720px){.sheet:has(.msgbox),.sheet:has(#lookForm){width:560px}}
 .msgbox{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .msgbox h4{margin:0 0 4px;font-size:15px}
 .ch-sub{margin:0 0 10px;font-size:12px;color:var(--muted)}
