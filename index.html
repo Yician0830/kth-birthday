@@ -827,7 +827,7 @@ const CONFIG = {
   PAY_REMIND_HOURS: 3,           // 剩下幾小時內開始顯示「即將過期」提醒
   CLOSE_REMIND_HOURS: 72,        // 團剩下幾小時內截止，就在頁面最上方顯示「截止提醒」（72＝3 天）
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
-  STAGES: ["已下單", "等待發貨", "已到集運", "已到貨"],
+  STAGES: ["已下單", "等待發貨", "已到集運", "運回中", "已到貨"],
   AFTER_ORDER_NOTE: "商品會依到貨時間分批通知你到賣貨便下單，不同商品的到貨時間不同。",
   PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請到網站右上角「查詢訂單」回報帳號末五碼，方便對帳。\n\n※ 下單後 24 小時內未匯款並回報，訂單將自動取消。",
   PAYMENT_ACCOUNT: "699507654995",               // 「複製帳號」按鈕複製的內容，留空就不顯示按鈕（請與上方 PAYMENT_INFO 的帳號一致）
@@ -1601,7 +1601,7 @@ async function doWish(e){
 function renderLookup(msg){
   let last = {}; try{ last = JSON.parse(localStorage.getItem("shop_last")||"{}"); }catch(e){}
   const orders = getOrders();
-  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱，或用姓名／IG／Threads 查詢。</p>` : "";
+  const hist = orders.length ? `<p class="hint" style="margin:12px 0 8px">這個瀏覽器下過的訂單，點一下直接查詢</p><div style="display:flex;flex-wrap:wrap;gap:8px">${orders.map(o=>`<button type="button" class="ohist" data-ono="${esc(o.no)}" data-oemail="${esc(o.email||"")}">${esc(o.no)}${o.t?" · "+esc(new Date(o.t).toLocaleDateString("zh-TW",{month:"numeric",day:"numeric"})):""}</button>`).join("")}</div><button type="button" class="mg-undo" data-act="clearhist" style="margin-top:10px">清除紀錄</button><p class="hint" style="margin:14px 0 0">找不到的訂單，可在下方輸入訂單編號和信箱，或用姓名／IG／Threads 查詢。</p>` : "";
   openSheet(`<div class="sheet-h"><h3>查詢訂單</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
@@ -2012,6 +2012,10 @@ document.addEventListener("click", e=>{
   if(a==="cart"){ coGrp = null; renderCart(); }
   if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
+  if(a==="clearhist" && confirm("要清除這個瀏覽器的查詢紀錄嗎？\n只會清掉這裡的清單，訂單不會被取消。之後要查詢，需要訂單編號或姓名加信箱。")){
+    try{ localStorage.removeItem("shop_orders"); localStorage.removeItem("shop_last"); }catch(e){}
+    renderLookup(); renderRemind(); toast("已清除查詢紀錄");
+  }
   if(a==="payreport") submitPayReport();
   if(a==="mergeship") submitMerge();
   if(a==="mergecancel") cancelMerge(t.dataset.nos);
