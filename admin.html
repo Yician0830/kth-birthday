@@ -39,6 +39,7 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
 .box{background:var(--sf);border:1px solid var(--line);padding:16px;width:min(720px,100%)}
 .box h3{margin:16px 0 8px;font-size:15px;color:var(--mut)}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
+.c .tag.s{color:var(--mut);border-color:var(--line);background:#f4f3f7}
 .empty{padding:40px;text-align:center;color:var(--mut);grid-column:1/-1}
 </style>
 </head>
@@ -106,7 +107,7 @@ function render(){
   const v=visible();
   $("#list").innerHTML=v.length?v.map(o=>{const k=cat(o);
     return `<div class="c k-${k}${sel.has(o.no)?" on":""}" data-no="${esc(o.no)}">
-      <div class="r1"><b>${esc(o.no)}</b><span class="tag">${esc(o.pay||"未付款")}</span></div>
+      <div class="r1"><b>${esc(o.no)}</b><span><span class="tag">${esc(o.pay||"未付款")}</span> <span class="tag s">${esc(o.ship||"未出貨")}</span></span></div>
       <div class="m">${esc(o.time)}・${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
       <pre>${esc(o.detail)}</pre>
       <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
