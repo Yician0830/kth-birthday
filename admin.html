@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>賣家後台</title>
+<style>
+:root{--bg:#f4f3f7;--sf:#fff;--ink:#241a3d;--mut:#6b6580;--line:#d8d3e4;--ac:#4b3a8c;--ok:#1d7a4a;--warn:#b26a00;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:170px}
+button,input,select{font:inherit;border-radius:0}
+button{min-height:46px;padding:0 14px;border:1px solid var(--ac);background:var(--sf);color:var(--ac);cursor:pointer}
+button.p{background:var(--ac);color:#fff}button.d{border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.4}
+input,select{min-height:46px;padding:0 12px;border:1px solid var(--line);background:var(--sf);color:var(--ink)}
+#login{max-width:360px;margin:20vh auto;padding:24px;background:var(--sf);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+#login h1{margin:0;font-size:20px}
+header{position:sticky;top:0;z-index:5;background:var(--sf);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input[type=search]{flex:1;min-width:160px}
+.chips button{min-height:40px;border-color:var(--line);color:var(--ink)}
+.chips button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#sum{color:var(--mut);font-size:14px}
+#list{padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.c{background:var(--sf);border:1px solid var(--line);border-left:5px solid var(--line);padding:10px 12px;cursor:pointer}
+.c.on{outline:3px solid var(--ac);background:#efeaff}
+.c.k-paid{border-left-color:var(--ok)}.c.k-check{border-left-color:var(--warn)}.c.k-issue,.c.k-cancel{border-left-color:var(--bad)}.c.k-cancel{opacity:.6}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tag{font-size:13px;padding:2px 8px;border:1px solid var(--line);white-space:nowrap}
+.k-paid .tag{color:var(--ok);border-color:var(--ok)}.k-check .tag{color:var(--warn);border-color:var(--warn)}.k-issue .tag,.k-cancel .tag{color:var(--bad);border-color:var(--bad)}
+.m{color:var(--mut);font-size:14px}
+pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
+.pc{font-size:14px;color:var(--ac)}.nt{font-size:14px;background:#fff7e0;padding:4px 8px;margin-top:6px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sf);border-top:2px solid var(--ac);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;flex-direction:column;gap:8px}
+#bar.show{display:flex}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;background:var(--ink);color:#fff;padding:10px 16px;max-width:90vw;white-space:pre-wrap;display:none}
+.empty{padding:40px;text-align:center;color:var(--mut);grid-column:1/-1}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>賣家後台</h1>
+  <input id="pw" type="password" placeholder="後台密碼" autocomplete="current-password">
+  <button class="p" id="go">登入</button>
+</div>
+<div id="app" hidden>
+  <header>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button></div>
+    <div class="row chips" id="chips"></div>
+    <div id="sum"></div>
+  </header>
+  <div id="list"></div>
+  <div id="bar">
+    <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button></div>
+    <div class="row">
+      <button class="p" data-a="paid">已付款(對帳完成)</button><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
+      <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
+      <button class="d" data-a="cancel">取消訂單</button><button class="d" data-a="restore">復原取消</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LABEL={all:"全部",unpaid:"未付款",check:"待對帳",issue:"有問題",paid:"已對帳",cancel:"已取消"};
+let pw="",sheet="",orders=[],sel=new Set(),flt="all",busy=false;
+try{pw=sessionStorage.getItem("adm")||""}catch(e){}
+
+function cat(o){const p=o.pay;
+  if(/取消/.test(p+o.ship))return"cancel";if(/有問題/.test(p))return"issue";
+  if(/已付款/.test(p)&&/完成對帳/.test(p))return"paid";
+  if(/待對帳|已付款/.test(p))return"check";return"unpaid"}
+function toast(t,ms){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms||3500)}
+async function api(action,extra){
+  const r=await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({action:action,password:pw},extra||{}))});
+  const j=await r.json();
+  if(!j.ok){if(j.error==="密碼錯誤")logout();throw new Error(j.error||"失敗")}
+  return j}
+function logout(){pw="";try{sessionStorage.removeItem("adm")}catch(e){}$("#app").hidden=true;$("#login").style.display=""}
+
+async function load(name){
+  try{
+    const j=await api("adminList",{sheet:name!==undefined?name:sheet});
+    sheet=j.sheet;orders=j.orders;sel=new Set();
+    $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
+    $("#login").style.display="none";$("#app").hidden=false;render();
+  }catch(e){toast(e.message)}}
+
+function visible(){
+  const q=$("#q").value.trim().toLowerCase();
+  return orders.filter(o=>(flt==="all"||cat(o)===flt)&&(!q||[o.no,o.name,o.ig,o.email,o.last5].join(" ").toLowerCase().includes(q)))}
+
+function render(){
+  const cnt={all:orders.length};orders.forEach(o=>{const k=cat(o);cnt[k]=(cnt[k]||0)+1});
+  $("#chips").innerHTML=Object.keys(LABEL).map(k=>`<button data-f="${k}" class="${flt===k?"on":""}">${LABEL[k]} ${cnt[k]||0}</button>`).join("");
+  const unpaid=orders.filter(o=>["unpaid","check","issue"].includes(cat(o))).reduce((t,o)=>t+o.payNow,0);
+  $("#sum").textContent=`共 ${orders.length} 筆；尚未完成對帳的應匯合計 NT$${unpaid}`;
+  const v=visible();
+  $("#list").innerHTML=v.length?v.map(o=>{const k=cat(o);
+    return `<div class="c k-${k}${sel.has(o.no)?" on":""}" data-no="${esc(o.no)}">
+      <div class="r1"><b>${esc(o.no)}</b><span class="tag">${esc(o.pay||"未付款")}</span></div>
+      <div class="m">${esc(o.time)}・${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
+      <pre>${esc(o.detail)}</pre>
+      <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
+      ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
+    :'<div class="empty">沒有符合的訂單</div>';
+  bar()}
+
+function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none"}
+
+const ACTS={
+  paid:["adminPay",{pay:"已付款(完成對帳)"},"標記為「已付款(完成對帳)」"],
+  check:["adminPay",{pay:"待對帳"},"標記為「待對帳」"],
+  issue:["adminPay",{pay:"有問題"},"標記為「有問題」"],
+  unpaid:["adminPay",{pay:"未付款"},"改回「未付款」（逾期會被自動取消）"],
+  mail:["adminNotifyPaid",{},"寄付款確認信給已對帳、還沒寄過的買家"],
+  ordered:["adminOrdered",{},"標記為已向官方下單"],
+  unorder:["adminUnorder",{},"取消「已下單」標記"],
+  cancel:["adminCancel",{},"取消訂單並補回庫存、寄通知信（已付款的請先處理退款）"],
+  restore:["adminRestore",{},"復原已取消的訂單（確定已收到款才用）"]};
+
+async function run(key,force){
+  if(busy||!sel.size)return;
+  const [a,x,t]=ACTS[key],nos=[...sel],extra=Object.assign({sheet:sheet,nos:nos},x);
+  if(!force&&!confirm(`${t}\n共 ${nos.length} 筆`))return;
+  if(key==="ordered"&&!force){const b=prompt("這一批的名稱（會顯示給買家）","第1批");if(b===null)return;extra.batch=b}
+  if(force){extra.force=true}
+  busy=true;document.querySelectorAll("#bar button").forEach(b=>b.disabled=true);
+  try{
+    const j=await api(a,extra);let m=`完成 ${j.n||0} 筆`;
+    if(j.skip)m+=`，略過 ${j.skip} 筆（不符條件或已處理過）`;
+    if(j.msgs&&j.msgs.length)m+="\n"+j.msgs.join("\n");
+    if(j.failed&&j.failed.length)m+="\n寄送失敗："+j.failed.join("、");
+    if(j.short&&confirm(j.msgs.join("\n")+"\n\n仍要復原嗎？（會超賣，需要你自己補貨）")){busy=false;return run("restore",true)}
+    toast(m,6000);await load(sheet);
+  }catch(e){toast("失敗："+e.message)}
+  busy=false;document.querySelectorAll("#bar button").forEach(b=>b.disabled=false)}
+
+$("#go").onclick=()=>{pw=$("#pw").value;try{sessionStorage.setItem("adm",pw)}catch(e){}load("")};
+$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
+$("#sheet").onchange=e=>load(e.target.value);
+$("#reload").onclick=()=>load(sheet);
+$("#q").oninput=render;
+$("#chips").onclick=e=>{const f=e.target.dataset.f;if(f){flt=f;render()}};
+$("#list").onclick=e=>{const c=e.target.closest(".c");if(!c)return;const n=c.dataset.no;
+  sel.has(n)?sel.delete(n):sel.add(n);c.classList.toggle("on");bar()};
+$("#all").onclick=()=>{visible().forEach(o=>sel.add(o.no));render()};
+$("#none").onclick=()=>{sel=new Set();render()};
+$("#bar").onclick=e=>{const a=e.target.dataset.a;if(a)run(a)};
+$("#note").onclick=async()=>{
+  const o=orders.find(x=>x.no===[...sel][0]);const t=prompt("賣家備註（買家查詢訂單時會看到，留空＝清除）",o?o.note:"");
+  if(t===null)return;
+  try{await api("adminNote",{sheet:sheet,nos:[o.no],note:t});toast("已更新備註");await load(sheet)}catch(e){toast("失敗："+e.message)}};
+if(pw)load("");
+</script>
+</body>
+</html>
