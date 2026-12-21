@@ -34,6 +34,11 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--sf);border-top:2px solid var(--ac);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;flex-direction:column;gap:8px}
 #bar.show{display:flex}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;background:var(--ink);color:#fff;padding:10px 16px;max-width:90vw;white-space:pre-wrap;display:none}
+#modal{position:fixed;inset:0;z-index:8;background:rgba(36,26,61,.5);display:flex;justify-content:center;align-items:flex-start;padding:4vh 12px;overflow:auto}
+#modal[hidden]{display:none}
+.box{background:var(--sf);border:1px solid var(--line);padding:16px;width:min(720px,100%)}
+.box h3{margin:16px 0 8px;font-size:15px;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
 .empty{padding:40px;text-align:center;color:var(--mut);grid-column:1/-1}
 </style>
 </head>
@@ -45,7 +50,7 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
   </header>
@@ -59,6 +64,7 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
     </div>
   </div>
 </div>
+<div id="modal" hidden><div class="box"><div class="row" style="justify-content:space-between"><b id="mt"></b><button id="mx">關閉</button></div><div id="mb"></div></div></div>
 <div id="toast"></div>
 <script>
 const API="https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec";
@@ -153,6 +159,43 @@ $("#note").onclick=async()=>{
   const o=orders.find(x=>x.no===[...sel][0]);const t=prompt("賣家備註（買家查詢訂單時會看到，留空＝清除）",o?o.note:"");
   if(t===null)return;
   try{await api("adminNote",{sheet:sheet,nos:[o.no],note:t});toast("已更新備註");await load(sheet)}catch(e){toast("失敗："+e.message)}};
+const TOOLS=[
+["通知買家",[["arrival","寄到貨通知"],["early","寄提早下單通知（尚未到貨）"],["issue","寄帳款問題通知"],["remind","立即寄付款期限提醒"],["stockNotify","寄補貨通知給候補買家"]]],
+["補寄",[["resendConfirm","補寄訂單確認信"],["resendOverdue","補寄逾期取消通知"]]],
+["取消與修復",[["cancelOverdue","立即取消逾期未付款訂單"],["auto",""],["fixBalance","檢查尾款"],["fillDue","補付款截止時間"],["fillNos","補訂單編號"],["repair","修復欄位錯位"]]],
+["統計",[["stats","查看品項統計"],["groupStats","更新各團統計分頁"]]]];
+let autoOn=false;
+async function openTools(){
+  try{autoOn=(await api("adminAuto")).auto}catch(e){}
+  $("#mt").textContent="通知與工具";
+  $("#mb").innerHTML=TOOLS.map(g=>`<h3>${g[0]}</h3><div class="row">${g[1].map(t=>`<button data-t="${t[0]}">${t[0]==="auto"?(autoOn?"關閉自動取消（目前開啟）":"開啟自動取消（目前關閉）"):t[1]}</button>`).join("")}</div>`).join("");
+  $("#modal").hidden=false}
+async function stats(){
+  try{const j=await api("adminStats");
+    $("#mt").textContent="品項統計";
+    $("#mb").innerHTML=`<div style="overflow:auto"><table><tr><th>團</th><th>品項</th><th>款式</th><th>合計</th><th>已下單</th><th>待下單</th><th>未對帳</th></tr>${j.list.map(a=>`<tr><td>${esc(a.grp)}</td><td>${esc(a.name)}</td><td>${esc(a.opt)}</td><td>${a.qty}</td><td>${a.ordered}</td><td><b>${a.waiting}</b></td><td>${a.unpaid}</td></tr>`).join("")}</table></div><p class="m">待下單＝已對帳、還沒向官方下單的數量（下一批要訂的量）。已取消的不計入。</p>`;
+  }catch(e){toast(e.message)}}
+async function tool(k){
+  if(busy)return;
+  if(k==="stats")return stats();
+  let text="";
+  if(k==="early"){text=prompt("預計寄出時間（會寫在信裡），例如：12/28～12/31");if(!text)return}
+  if(k==="auto")k=autoOn?"autoOff":"autoOn";
+  busy=true;toast("處理中，請稍候…",60000);
+  try{
+    let j=await api("adminMenu",{key:k,text:text});
+    const asks=j.log.filter(x=>x.ask);
+    if(asks.length){
+      if(!confirm(asks.map(x=>x.msg).join("\n\n――――\n\n")+"\n\n確定執行？")){toast("已取消");busy=false;return}
+      toast("處理中，請稍候…",120000);
+      j=await api("adminMenu",{key:k,text:text,run:true})}
+    const out=j.log.filter(x=>!x.ask).map(x=>x.msg).join("\n\n");
+    toast("完成");$("#modal").hidden=true;await load(sheet);if(out)alert(out);
+  }catch(e){toast("失敗："+e.message,6000)}
+  busy=false}
+$("#tools").onclick=openTools;
+$("#mx").onclick=()=>{$("#modal").hidden=true};
+$("#mb").onclick=e=>{const t=e.target.dataset.t;if(t)tool(t)};
 if(pw)load("");
 </script>
 </body>
