@@ -60,7 +60,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
     <div class="row">
       <button class="p" data-a="paid">已付款(對帳完成)</button><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
       <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
-      <button class="d" data-a="cancel">取消訂單</button><button class="d" data-a="restore">復原取消</button>
+      <button class="d" data-a="cancel">取消訂單</button><button class="d" data-a="restore">復原取消</button><button class="d" data-a="abandon">標記棄單</button>
     </div>
   </div>
 </div>
@@ -110,7 +110,7 @@ function render(){
       <div class="m">${esc(o.time)}・${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
       <pre>${esc(o.detail)}</pre>
       <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
-      ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
+      ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${o.abn?`<div class="nt" style="background:#fde8e8">${esc(o.abn)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
     :'<div class="empty">沒有符合的訂單</div>';
   bar()}
 
@@ -125,13 +125,15 @@ const ACTS={
   ordered:["adminOrdered",{},"標記為已向官方下單"],
   unorder:["adminUnorder",{},"取消「已下單」標記"],
   cancel:["adminCancel",{},"取消訂單並補回庫存、寄通知信（已付款的請先處理退款）"],
-  restore:["adminRestore",{},"復原已取消的訂單（確定已收到款才用）"]};
+  restore:["adminRestore",{},"復原已取消的訂單（確定已收到款才用）"],
+  abandon:["adminAbandon",{},"記錄為棄單（之後同信箱下單會被標紅，也可能被擋下單）"]};
 
 async function run(key,force){
   if(busy||!sel.size)return;
   const [a,x,t]=ACTS[key],nos=[...sel],extra=Object.assign({sheet:sheet,nos:nos},x);
   if(!force&&!confirm(`${t}\n共 ${nos.length} 筆`))return;
   if(key==="ordered"&&!force){const b=prompt("這一批的名稱（會顯示給買家）","第1批");if(b===null)return;extra.batch=b}
+  if(key==="abandon"){const r=prompt("棄單原因（可留空）","到貨後未下單／未取貨");if(r===null)return;extra.reason=r}
   if(force){extra.force=true}
   busy=true;document.querySelectorAll("#bar button").forEach(b=>b.disabled=true);
   try{
@@ -163,6 +165,7 @@ const TOOLS=[
 ["通知買家",[["arrival","寄到貨通知"],["early","寄提早下單通知（尚未到貨）"],["issue","寄帳款問題通知"],["remind","立即寄付款期限提醒"],["stockNotify","寄補貨通知給候補買家"]]],
 ["補寄",[["resendConfirm","補寄訂單確認信"],["resendOverdue","補寄逾期取消通知"]]],
 ["取消與修復",[["cancelOverdue","立即取消逾期未付款訂單"],["auto",""],["fixBalance","檢查尾款"],["fillDue","補付款截止時間"],["fillNos","補訂單編號"],["repair","修復欄位錯位"]]],
+["棄單",[["abnList","查看／解除棄單紀錄"]]],
 ["統計",[["stats","查看品項統計"],["groupStats","更新各團統計分頁"]]]];
 let autoOn=false;
 async function openTools(){
@@ -178,6 +181,7 @@ async function stats(){
 async function tool(k){
   if(busy)return;
   if(k==="stats")return stats();
+  if(k==="abnList")return abnList();
   let text="";
   if(k==="early"){text=prompt("預計寄出時間（會寫在信裡），例如：12/28～12/31");if(!text)return}
   if(k==="auto")k=autoOn?"autoOff":"autoOn";
@@ -195,7 +199,15 @@ async function tool(k){
   busy=false}
 $("#tools").onclick=openTools;
 $("#mx").onclick=()=>{$("#modal").hidden=true};
-$("#mb").onclick=e=>{const t=e.target.dataset.t;if(t)tool(t)};
+async function abnList(){
+  try{const j=await api("adminAbandonList");$("#mt").textContent="棄單紀錄";
+    $("#mb").innerHTML=j.list.length?j.list.map(a=>`<label class="c" style="display:block;margin:6px 0"><input type="checkbox" value="${a.row}"${a.state==="有效"?"":" disabled"}> <b>${esc(a.no)}</b> ${esc(a.name)}・${esc(a.key)}<div class="m">${esc(a.time)}・${esc(a.grp)}・NT$${a.amt}・${esc(a.reason)}・<b>${esc(a.state)}</b></div></label>`).join("")+'<button class="p" id="rel">解除選取的棄單紀錄</button>':'<div class="empty">目前沒有棄單紀錄</div>';
+  }catch(e){toast(e.message)}}
+$("#mb").onclick=async e=>{
+  if(e.target.id==="rel"){const rows=[...document.querySelectorAll("#mb input:checked")].map(x=>x.value);
+    if(!rows.length||!confirm(`解除 ${rows.length} 筆棄單紀錄？狀態改成「已解除」，不再計算。`))return;
+    try{const j=await api("adminRelease",{rows:rows});toast(`已解除 ${j.n} 筆`);abnList()}catch(x){toast(x.message)}return}
+  const t=e.target.dataset.t;if(t)tool(t)};
 if(pw)load("");
 </script>
 </body>
