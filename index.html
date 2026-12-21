@@ -1414,6 +1414,7 @@ function subtotal(){ return itemsTotal(cartItems()); }
 function breakdown(items){
   const sub = itemsTotal(items), bal = Math.min(orderBal(items), sub), now = sub - bal;
   return `<div class="sum"><span>商品總額</span><span>${fmt(sub)}</span></div>`
+    + (!bal?`<div class="sum"><span>國際運費</span><span>另計（運回後通知）</span></div>`:"")
     + (bal?`<div class="sum"><span>尾款（日後另收）</span><span>− ${fmt(bal)}</span></div>`:"")
     + `<div class="sum total"><span>本次匯款金額</span><span>${fmt(now)}</span></div>`
     + (bal?`<p class="hint">尾款 ${fmt(bal)} 不包含在這次匯款內，到貨時會另外通知收取。同一個團的尾款只收一次，如果這個信箱之前在這個團已經下過單，這筆會改為全額匯款，實際金額以送出後顯示的為準。</p>`
@@ -1657,7 +1658,7 @@ async function submitOrder(e){
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
-      <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}</div>
+      <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}${res.groupBalance===0?"，國際運費另計":""}</div>
       ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
       ${res.groupBalance>0 && !res.balance ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
