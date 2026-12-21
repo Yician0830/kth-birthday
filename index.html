@@ -703,6 +703,11 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
   .ct svg{width:20px;height:20px}
   .ct-row{flex-wrap:nowrap;gap:12px}
 }
+.lk-links{gap:8px!important}
+.lk-links a.lkb{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;padding:9px 6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+.lk-links a.lkb svg{width:15px;height:15px;flex:none;color:var(--accent)}
+.lk-links a.lkb:hover{border-color:var(--accent)}
+.lk-links a.lkb:active{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .cb-go{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .cb-go svg{width:19px;height:19px}
 /* ===== 聖誕主題色點綴：紫色為主，只加一點酒紅＋墨綠（html.xmas 才生效） ===== */
@@ -748,6 +753,8 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .closeremind button{border:1px solid var(--warn);background:none;color:var(--warn);padding:3px 12px;font-weight:700;font-size:13px}
 .cr-more{font-size:12px;color:var(--muted)}
 .xmas .closeremind{border-left:4px solid var(--xred)}
+/* 說明區沒有內容時整塊隱藏（手機也一樣），避免公告與開團一覽之間多出一段空白 */
+.intro:not(:has(:not([hidden]))){display:none}
 /* 合併出貨申請 */
 .mergebox{border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .mg-t{margin:0;font-weight:700;color:var(--fg)}
@@ -847,6 +854,13 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 .gq-bar i{animation:gqgrow .8s cubic-bezier(.2,.7,.2,1) both}
 .gq.low .gq-t b{animation:gqblink 1.8s ease-in-out infinite}
 @keyframes gqblink{50%{opacity:.55}}
+}
+/* 手機版：卡片窄，縮小「加入」按鈕與價格，按鈕文字不換行 */
+.add{white-space:nowrap}
+@media (max-width:520px){
+  .row{gap:6px;flex-wrap:nowrap}
+  .price{font-size:15px;white-space:nowrap;min-width:0}
+  .add{flex:none;padding:7px 10px;font-size:12px;min-height:32px;letter-spacing:0}
 }
 </style>
 </head>
@@ -1718,9 +1732,13 @@ function renderLookup(msg){
 // 查詢訂單：忘記訂單編號或信箱時的聯絡提示（聯絡方式取自 CONFIG.CONTACT）
 function contactHint(){
   const c = CONFIG.CONTACT || {}, links = [];
-  if(c.ig) links.push(`<a href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">Instagram @${esc(c.ig)}</a>`);
-  if(c.threads) links.push(`<a href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">Threads @${esc(c.threads)}</a>`);
-  if(c.email) links.push(`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`);
+  const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IG = ico('<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>');
+  const TH = ico('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>');
+  const ML = ico('<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
+  if(c.ig) links.push(`<a class="lkb" href="https://www.instagram.com/${encodeURIComponent(c.ig)}/" target="_blank" rel="noopener">${IG}<span>Instagram</span></a>`);
+  if(c.threads) links.push(`<a class="lkb" href="https://www.threads.net/@${encodeURIComponent(c.threads)}" target="_blank" rel="noopener">${TH}<span>Threads</span></a>`);
+  if(c.email) links.push(`<a class="lkb" href="mailto:${esc(c.email)}">${ML}<span>Email</span></a>`);
   if(!links.length) return "";
   return `<div class="lkhelp"><b>忘記訂單編號或信箱？</b><span>請聯絡我們協助查詢，並提供訂購人姓名和 IG／Threads 帳號：</span><span class="lk-links">${links.join("")}</span></div>`;
 }
