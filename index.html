@@ -765,6 +765,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .lkhelp b{color:var(--fg)}
 .lk-links{display:flex;flex-wrap:wrap;gap:4px 14px}
 .lk-links a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.mg-undo{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:2px;padding:0;font-size:12px}
 </style>
 </head>
 <body>
@@ -1547,9 +1548,10 @@ async function submitOrder(e){
 const CONFIG_NOTICE = [
   {t:"付款與對帳", d:`下單後 ${CONFIG.DEFAULT_PAY_HOURS} 小時內匯款並填寫匯款回報表單（附帳號末五碼）；有截團時間的團，最晚到截團時間為止。\n逾期未付款，訂單會自動取消。\n收到款項、完成對帳後，訂單狀態才會顯示「已付款(完成對帳)」。`},
   {t:"尾款與運費", d:`每個團的付款方式不同，以該團的「匯款方式」為準：\n・先扣尾款的團：下單時先扣 ${CONFIG.BALANCE} 元尾款，商品到貨後在賣貨便另外收取。\n・先付全額的團：商品運回台灣後，再補國際運費，屆時會另外通知你到賣貨便下單支付。`},
-  {t:"預購與代購", d:`預購、代購商品下單後，不接受取消或更換款式，請確認款式、數量再結帳。\n商品一經向官方下單（訂單進度顯示「已下單」後），不接受退款或棄單；到貨後請務必到賣貨便下單並取貨。\n唯一的例外是官方缺貨、代購失敗，會退還該項商品的金額（見第 6 項）。\n商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。`},
+  {t:"預購與代購", d:`預購、代購商品下單後，不接受取消或更換款式，請確認款式、數量再結帳。\n商品一經向官方下單（訂單進度顯示「已下單」後），不接受退款或棄單；到貨後請務必到賣貨便下單並取貨。\n唯一的例外是官方缺貨、代購失敗，會退還該項商品的金額（見第 7 項）。\n商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。`},
   {t:"訂單進度", d:`用右上角「查詢訂單」就能看到最新進度：\n訂單成立 → 付款對帳 → 代購下單 → 等待出貨 → 已到集運（待運回）→ 運回中 → 已到台灣 → 已出貨。\n「未出貨」是正常的，代表商品還在代購、運送途中，目前不需要任何動作。`},
   {t:"到貨與賣貨便", d:`商品會依到貨時間分批通知，不同商品到貨時間不同。\n商品運回台灣後，會寄信通知你到賣貨便下單取貨。下單時備註欄請填寫你的訂單編號，收件姓名需與訂購人姓名相同。`},
+  {t:"合併出貨", d:`不同團的商品如果發貨時間差不多，可以在「查詢訂單」（用訂單編號＋信箱查詢）勾選 2 筆以上訂單，申請合併出貨。\n送出申請後由我們確認，結果會寄信通知，查詢頁也會顯示「審核中／已合併／無法合併」。\n審核中請先不要到賣貨便下單；通過後商品到貨時，只要下一張賣貨便訂單，備註欄填寫這幾筆訂單編號即可。\n已經到賣貨便下單的商品，無法再合併。\n審核中可以自己撤回申請；如果無法合併，請照原本的方式各自下單。`},
   {t:"缺貨或代購失敗", d:`如果官方缺貨、限購或代購失敗，只會退該項商品的金額，訂單裡其他商品照常處理。\n我會寄信通知你，請依信中說明回覆退款資料，確認資料後 1 天內會完成退款；退款狀態也會顯示在「查詢訂單」頁面。`},
   {t:"商品瑕疵或寄錯", d:`收到商品請全程錄影開箱（含外包裝與出貨標籤）。\n如果發現瑕疵、缺件或寄錯商品，請在收到商品後 7 天內，附上開箱影片和照片聯絡我們；沒有開箱影片或超過 7 天，恐無法協助處理。`}
 ];
@@ -1611,8 +1613,7 @@ function renderLookup(msg){
         <div id="lmWho" hidden>
           <div class="f"><label for="lName">訂購人姓名</label><input id="lName" autocomplete="off" maxlength="40" placeholder="下單時填的姓名"></div>
           <div class="f"><label for="lWEmail">下單時填寫的信箱</label><input id="lWEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
-          <div class="f"><label for="lIg">IG／Threads 帳號（選填）</label><input id="lIg" autocomplete="off" autocapitalize="none" placeholder="@你的帳號（回報匯款時填的）"></div>
-          <p class="hint">姓名和信箱都要填寫；有同名訂單時，加填 IG／Threads 帳號會查得更準確。</p>
+          <p class="hint">姓名和信箱都要填寫，要和下單時填的一樣。</p>
         </div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
         ${contactHint()}
@@ -1639,7 +1640,7 @@ async function doLookup(e){
   e.preventDefault();
   const who = !$("#lmWho").hidden, err = $("#lErr");
   const no = $("#lNo").value.trim(), email = (who ? $("#lWEmail") : $("#lEmail")).value.trim();
-  const name = $("#lName").value.trim(), ig = $("#lIg").value.trim().replace(/^@+/, "");
+  const name = $("#lName").value.trim(), ig = "";
   if(who){ if(!name || !email){ err.textContent = "請填寫訂購人姓名和下單時的信箱。"; return; } }
   else if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
   if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
@@ -1808,7 +1809,7 @@ function mergeReqsOf(o){
   const nosAll = new Set(allOrdersOf(o).map(x=>x.orderNo)), reqs = [], seenReq = new Set();
   (Array.isArray(o.mergeReq) ? o.mergeReq : []).concat(getMerges().filter(r=>Array.isArray(r.nos) && r.nos.every(n=>nosAll.has(n)))).forEach(r=>{
     const nos = (r.nos||[]).map(String), k = nos.slice().sort().join("|");
-    if(nos.length<2 || seenReq.has(k)) return; seenReq.add(k); reqs.push({nos, status:r.status||"審核中"});
+    if(nos.length<2 || seenReq.has(k) || /撤回/.test(r.status||"")) return; seenReq.add(k); reqs.push({nos, status:r.status||"審核中"});
   });
   return reqs;
 }
@@ -1837,7 +1838,7 @@ function mergeBox(o, email){
   const reqs = mergeReqsOf(o);
   const locked = new Set(); reqs.forEach(r=>{ if(!/無法|取消/.test(r.status)) r.nos.forEach(n=>locked.add(n)); });
   const free = canMerge.filter(x=>!locked.has(x.orderNo));
-  const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b></div>`).join("")}</div>` : "";
+  const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b>${/審核中/.test(r.status) ? `　<button type="button" class="mg-undo" data-act="mergecancel" data-nos="${esc(r.nos.join("、"))}">撤回申請</button>` : ""}</div>`).join("")}</div>` : "";
   const form = free.length>=2 ? `<p class="hint">不同團的商品如果發貨時間差不多，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
       <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}${arrivalLine(x)}</label>`).join("")}</div>
       <textarea id="mgNote" rows="2" maxlength="200" placeholder="備註（選填）"></textarea>
@@ -1845,6 +1846,21 @@ function mergeBox(o, email){
       <button class="btn" type="button" id="mgBtn" data-act="mergeship">送出合併出貨申請</button>` : "";
   if(!reqHtml && !form) return "";
   return `<div class="mergebox"><p class="mg-t">合併出貨申請</p>${reqHtml}${form}</div>`;
+}
+async function cancelMerge(nosText){
+  const o = shownOrder && shownOrder.o, email = shownOrder && shownOrder.email; if(!o || !email || !nosText) return;
+  if(!confirm("要撤回這筆合併出貨申請嗎？\n" + nosText)) return;
+  const nos = nosText.split("、");
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"mergeShip", cancel:true, orderNo:o.orderNo, email, nos})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || "撤回失敗");
+    const key = nos.slice().sort().join("|"), same = x => Array.isArray(x.nos) && x.nos.slice().sort().join("|") === key;
+    try{ localStorage.setItem("shop_merge", JSON.stringify(getMerges().filter(x=>!same(x)))); }catch(e){}
+    o.mergeReq = (Array.isArray(o.mergeReq) ? o.mergeReq : []).filter(x=>!same(x));
+    toast("已撤回合併出貨申請");
+    showOrder(o, email);
+  }catch(ex){ toast(friendlyErr(ex.message, "撤回失敗，請稍後再試一次")); }
 }
 async function submitMerge(){
   const o = shownOrder && shownOrder.o, email = shownOrder && shownOrder.email; if(!o || !email) return;
@@ -1945,6 +1961,7 @@ document.addEventListener("click", e=>{
   if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
   if(a==="mergeship") submitMerge();
+  if(a==="mergecancel") cancelMerge(t.dataset.nos);
   if(a==="checkout"){ coGrp = null; renderCheckout(); }
 });
 $("#grid").addEventListener("scroll", e=>{
