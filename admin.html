@@ -51,7 +51,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
   </header>
@@ -92,7 +92,7 @@ async function load(name){
     const j=await api("adminList",{sheet:name!==undefined?name:sheet});
     sheet=j.sheet;orders=j.orders;sel=new Set();
     $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
-    $("#login").style.display="none";$("#app").hidden=false;render();
+    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();
   }catch(e){toast(e.message)}}
 
 function visible(){
@@ -204,7 +204,20 @@ async function abnList(){
   try{const j=await api("adminAbandonList");$("#mt").textContent="棄單紀錄";
     $("#mb").innerHTML=j.list.length?j.list.map(a=>`<label class="c" style="display:block;margin:6px 0"><input type="checkbox" value="${a.row}"${a.state==="有效"?"":" disabled"}> <b>${esc(a.no)}</b> ${esc(a.name)}・${esc(a.key)}<div class="m">${esc(a.time)}・${esc(a.grp)}・NT$${a.amt}・${esc(a.reason)}・<b>${esc(a.state)}</b></div></label>`).join("")+'<button class="p" id="rel">解除選取的棄單紀錄</button>':'<div class="empty">目前沒有棄單紀錄</div>';
   }catch(e){toast(e.message)}}
+let threads=[];
+function badge(n){$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
+async function msgBadge(){try{badge((await api("adminMsgList")).pending)}catch(e){}}
+async function openMsgs(){
+  try{const j=await api("adminMsgList");threads=j.threads;badge(j.pending);$("#mt").textContent="留言";
+    $("#mb").innerHTML=threads.length?threads.map((t,i)=>`<div class="c" style="cursor:default;margin:8px 0;${t.pending?"border-left-color:var(--bad)":""}"><div class="r1"><b>${esc(t.name)}</b><span class="tag">${t.pending?"待回覆 "+t.pending:"已回覆"}</span></div><div class="m">${esc(t.email||t.key)}・最近訂單 ${esc(t.no)}</div>${t.msgs.map(m=>`<div class="nt" style="${m.from==="賣家"?"background:#efeaff":""}"><b>${esc(m.from)}</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span><pre>${esc(m.text)}</pre></div>`).join("")}<textarea id="rp${i}" rows="2" style="width:100%;margin-top:8px;padding:8px;font:inherit;border:1px solid var(--line)" placeholder="回覆內容（會寄信通知買家）"></textarea><div class="row" style="margin-top:6px"><button class="p" data-rp="${i}">送出回覆並通知</button>${t.pending?`<button data-dn="${i}">標記已處理</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有留言</div>';
+    $("#modal").hidden=false}catch(e){toast(e.message)}}
+$("#msgs").onclick=openMsgs;
 $("#mb").onclick=async e=>{
+  const d=e.target.dataset;
+  if(d.rp!==undefined){const t=threads[+d.rp],text=$("#rp"+d.rp).value.trim();
+    if(!text)return toast("請輸入回覆內容");if(!confirm("送出回覆並寄信通知買家？"))return;
+    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text});toast(j.mail,5000);openMsgs()}catch(x){toast(x.message)}return}
+  if(d.dn!==undefined){try{await api("adminMsgDone",{key:threads[+d.dn].key});openMsgs()}catch(x){toast(x.message)}return}
   if(e.target.id==="rel"){const rows=[...document.querySelectorAll("#mb input:checked")].map(x=>x.value);
     if(!rows.length||!confirm(`解除 ${rows.length} 筆棄單紀錄？狀態改成「已解除」，不再計算。`))return;
     try{const j=await api("adminRelease",{rows:rows});toast(`已解除 ${j.n} 筆`);abnList()}catch(x){toast(x.message)}return}
