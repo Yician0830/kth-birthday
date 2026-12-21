@@ -1,5 +1,14 @@
-/* 訂單狀態畫面最下面的「留言給賣家」（聊天室樣式）。index.html 只要在 </body> 前加一行：<script src="msgbox.js"></script> */
+/* 訂單狀態畫面最下面的「留言給 1000」（聊天室樣式）。index.html 只要在 </body> 前加一行：<script src="msgbox.js"></script> */
 (function () {
+  const SELLER_NAME = "1000";   // 畫面上顯示的賣家名字（資料庫裡仍是「賣家」，不用改）
+  const WELCOME = "嗨～有任何訂單問題都可以在這裡問我 😊\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 還沒有留言時顯示的招呼（只在畫面上，不會寫進試算表）
+  const QUICK = [   // 輸入框上方的快速提問按鈕：l＝按鈕文字、t＝點下去填入輸入框的內容
+    { l: "什麼時候到貨？", t: "請問我的訂單大概什麼時候會到貨？" },
+    { l: "已匯款，請確認", t: "我已經匯款了，請幫我確認一下。" },
+    { l: "想合併出貨", t: "我想申請合併出貨，訂單編號：" },
+    { l: "其他問題", t: "我想問：" }
+  ];
+
   const E = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const st = document.createElement("style");
   // 注意：index.html 有 *{border-radius:0!important}，所以圓角都要加 !important 才會生效
@@ -8,26 +17,35 @@
 .msgbox h4{margin:0 0 4px;font-size:15px}
 .ch-sub{margin:0 0 10px;font-size:12px;color:var(--muted)}
 .ch-box{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--bg);overflow:hidden;border-radius:14px!important}
+.ch-lw{position:relative}
 .ch-list{display:flex;flex-direction:column;gap:10px;padding:14px 12px;min-height:140px;max-height:320px;overflow-y:auto;overscroll-behavior:contain}
+.ch-down{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);border:1px solid var(--line);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;padding:4px 12px;white-space:nowrap;box-shadow:0 1px 3px rgba(42,33,64,.18);border-radius:99px!important}
+.ch-down[hidden]{display:none}
 .ch-day{align-self:center;font-size:11px;color:var(--muted);background:color-mix(in srgb,var(--line) 70%,transparent);padding:2px 10px;border-radius:99px!important}
 .ch-r{display:flex;align-items:flex-start;gap:8px}
 .ch-r.me{flex-direction:row-reverse}
 .ch-r.cont{margin-top:-6px}
-.ch-av{flex:none;width:34px;height:34px;display:grid;place-items:center;background:var(--accent);color:var(--accent-fg);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
-.ch-nm{margin:0 0 3px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.ch-av{flex:none;width:34px;height:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
 .ch-av.ghost{visibility:hidden}
+.ch-nm{margin:0 0 3px 2px;font-size:12px;font-weight:700;color:var(--muted)}
 .ch-c{display:flex;flex-direction:column;min-width:0;max-width:78%}
 .ch-r.me .ch-c{align-items:flex-end}
-.ch-b{padding:8px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;border-radius:16px!important}
+.ch-b{padding:8px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(42,33,64,.07);border-radius:16px!important}
 .ch-r.sv .ch-b{background:var(--surface);border:1px solid var(--line);border-top-left-radius:4px!important}
-.ch-r.me .ch-b{background:var(--accent);color:var(--accent-fg);border-top-right-radius:4px!important}
+.ch-r.me .ch-b{background:color-mix(in srgb,var(--accent) 15%,var(--surface));color:var(--fg);border:1px solid color-mix(in srgb,var(--accent) 22%,var(--surface));border-top-right-radius:4px!important}
 .ch-r.cont.sv .ch-b{border-top-left-radius:16px!important}
 .ch-r.cont.me .ch-b{border-top-right-radius:16px!important}
 .ch-m{margin-top:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ch-r.pend .ch-b{opacity:.55}
 .ch-empty{margin:auto;padding:24px 0;text-align:center;color:var(--muted);font-size:13px;line-height:1.7}
 .ch-empty button{margin-top:6px;border:1px solid var(--line);background:var(--surface);color:var(--accent);padding:4px 14px;font-size:13px;font-weight:700;border-radius:99px!important}
-.ch-in{display:flex;align-items:flex-end;gap:8px;padding:8px;border-top:1px solid var(--line);background:var(--surface)}
+.ch-foot{border-top:1px solid var(--line);background:var(--surface)}
+.ch-q{display:flex;gap:6px;padding:8px 8px 0;overflow-x:auto;scrollbar-width:none}
+.ch-q::-webkit-scrollbar{display:none}
+.ch-q[hidden]{display:none}
+.ch-q button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--accent);font-size:12.5px;padding:5px 12px;white-space:nowrap;border-radius:99px!important}
+.ch-q button:hover{border-color:var(--accent)}
+.ch-in{display:flex;align-items:flex-end;gap:8px;padding:8px}
 .ch-in textarea{flex:1;min-width:0;height:40px;max-height:120px;resize:none;box-sizing:border-box;padding:9px 14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px;line-height:1.4;border-radius:20px!important}
 .ch-in textarea:focus{outline:2px solid var(--accent);outline-offset:0}
 .ch-send{flex:none;width:40px;height:40px;padding:0;display:grid;place-items:center;border:0;background:var(--accent);color:var(--accent-fg);border-radius:50%!important}
@@ -35,12 +53,23 @@
 .ch-send:disabled{opacity:.35;cursor:not-allowed}
 .ch-cnt{margin:4px 4px 0;text-align:right;font-size:11px;color:var(--muted)}
 .ch-cnt[hidden]{display:none}
-@media (prefers-reduced-motion:no-preference){.ch-r.pend{animation:chpop .2s ease-out}@keyframes chpop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}`;
+/* 新回覆提醒：「查詢訂單」按鈕上的小紅點、查詢清單裡的「有新回覆」 */
+#openLookup{position:relative}
+.ch-dot{position:absolute;top:3px;right:3px;width:8px;height:8px;box-sizing:content-box;background:var(--danger);border:2px solid var(--bg);border-radius:50%!important}
+.ch-new{margin-left:6px;padding:0 8px;font-size:11px;font-weight:700;line-height:1.7;background:var(--danger);color:#fff;border-radius:99px!important}
+/* 聖誕期間：跟整站一樣加一點酒紅、墨綠 */
+.xmas .ch-av{background:color-mix(in srgb,var(--xred) 14%,var(--surface));color:var(--xred)}
+.xmas .ch-nm{color:var(--xgreen)}
+.xmas .ch-r.sv .ch-b{border-color:color-mix(in srgb,var(--xgreen) 32%,var(--line))}
+.xmas .ch-r.me .ch-b{border-color:color-mix(in srgb,var(--xred) 24%,var(--surface))}
+.xmas .ch-q button{border-color:color-mix(in srgb,var(--xgreen) 35%,var(--line))}
+.xmas .ch-send{box-shadow:0 0 0 3px color-mix(in srgb,var(--xred) 22%,transparent)}
+@media (prefers-reduced-motion:no-preference){.ch-r.pend,.ch-r.new{animation:chpop .2s ease-out}@keyframes chpop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}`;
   document.head.appendChild(st);
 
   const post = async b => (await fetch(CONFIG.ORDER_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(b) })).json();
-  const SELLER_NAME = "1000";   // 畫面上顯示的賣家名字（資料庫裡仍是「賣家」，不用改）
   const isSeller = m => m.from === "賣家";
+  const sellerN = list => list.filter(isSeller).length;
   const twNow = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 
   // "2026-12-21 17:02" → {d:"2026-12-21", hm:"17:02", md:"12/21"}
@@ -55,18 +84,72 @@
     return p.d === today ? "今天" : p.d === yest ? "昨天" : p.md;
   }
 
-  function bubbles(list, multi) {
-    if (!list.length) return `<div class="ch-empty">還沒有留言<br>有問題可以直接在下面傳訊息給 ${E(SELLER_NAME)}</div>`;
+  /* ---- 新回覆提醒：記下「每筆訂單買家看過幾則賣家回覆」（只存在買家自己的瀏覽器） ---- */
+  const SEEN_KEY = "shop_msgseen";
+  const getSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch (e) { return {}; } };
+  const setSeen = (no, n) => {
+    try {
+      const s = getSeen(); s[no] = n;
+      const ks = Object.keys(s); if (ks.length > 60) delete s[ks[0]];
+      localStorage.setItem(SEEN_KEY, JSON.stringify(s));
+    } catch (e) {}
+  };
+  const unread = {};   // {訂單編號: 1}
+  function refreshDot() {
+    const b = document.getElementById("openLookup"); if (!b) return;
+    let d = b.querySelector(".ch-dot");
+    const any = Object.keys(unread).length > 0;
+    if (any && !d) { d = document.createElement("i"); d.className = "ch-dot"; d.setAttribute("aria-hidden", "true"); b.appendChild(d); }
+    if (!any && d) d.remove();
+    b.title = any ? "查詢訂單（有新回覆）" : "查詢訂單";
+    b.setAttribute("aria-label", b.title);
+  }
+  function markSeen(no, msgs) { setSeen(no, sellerN(msgs)); delete unread[no]; refreshDot(); }
+
+  // 背景檢查：只查最近 3 筆訂單，且最多每 3 分鐘一次，避免增加伺服器負擔
+  let lastCheck = 0;
+  async function checkUnread() {
+    if (document.hidden || typeof CONFIG === "undefined" || !CONFIG.ORDER_API_URL || typeof getOrders !== "function") return;
+    if (Date.now() - lastCheck < 180000) return;
+    lastCheck = Date.now();
+    const seen = getSeen(), list = getOrders().filter(x => x.no && x.email).slice(0, 3);
+    for (const x of list) {
+      try {
+        const j = await post({ action: "msgList", orderNo: x.no, email: x.email });
+        if (j && j.ok && Array.isArray(j.msgs)) { if (sellerN(j.msgs) > (seen[x.no] || 0)) unread[x.no] = 1; else delete unread[x.no]; }
+      } catch (e) {}
+    }
+    refreshDot();
+  }
+  setTimeout(checkUnread, 2500);
+  setInterval(checkUnread, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUnread(); });
+
+  // 「查詢訂單」清單裡，有新回覆的訂單標上「有新回覆」
+  const origLookup = window.renderLookup;
+  if (typeof origLookup === "function") {
+    window.renderLookup = function () {
+      origLookup.apply(this, arguments);
+      document.querySelectorAll("[data-ono]").forEach(b => { if (unread[b.dataset.ono]) b.insertAdjacentHTML("beforeend", '<span class="ch-new">有新回覆</span>'); });
+    };
+  }
+
+  /* ---- 對話氣泡 ---- */
+  function bubbles(list, multi, welcome, newFrom) {
     let html = "", lastDay = "", prev = null;
-    list.forEach(m => {
+    if (welcome) {
+      html += `<div class="ch-r sv"><span class="ch-av" aria-hidden="true">${E(SELLER_NAME)}</span><div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(WELCOME)}</div></div></div>`;
+      prev = false;
+    }
+    list.forEach((m, i) => {
       const p = parseT(m.t), me = !isSeller(m);
       if (p && p.d !== lastDay) { html += `<div class="ch-day">${E(dayLabel(p))}</div>`; lastDay = p.d; prev = null; }
       const cont = prev !== null && prev === me;
       prev = me;
-      const meta = (p ? p.hm : (m.pending ? "傳送中…" : E(m.t))) + (multi && m.no ? "・" + E(m.no) : "");
-      html += `<div class="ch-r ${me ? "me" : "sv"}${cont ? " cont" : ""}${m.pending ? " pend" : ""}">`
+      const meta = m.pending ? "傳送中…" : (p ? p.hm : E(m.t)) + (multi && m.no ? "・" + E(m.no) : "");
+      html += `<div class="ch-r ${me ? "me" : "sv"}${cont ? " cont" : ""}${m.pending ? " pend" : ""}${i >= newFrom ? " new" : ""}">`
         + (me ? "" : `<span class="ch-av${cont ? " ghost" : ""}" aria-hidden="true">${E(SELLER_NAME)}</span>`)
-        + `<div class="ch-c">${(me || cont) ? "" : `<span class="ch-nm">${E(SELLER_NAME)}</span>`}<div class="ch-b">${E(m.text)}</div><span class="ch-m">${m.pending ? "傳送中…" : meta}</span></div></div>`;
+        + `<div class="ch-c">${(me || cont) ? "" : `<span class="ch-nm">${E(SELLER_NAME)}</span>`}<div class="ch-b">${E(m.text)}</div><span class="ch-m">${meta}</span></div></div>`;
     });
     return html;
   }
@@ -80,32 +163,57 @@
     div.className = "msgbox";
     div.innerHTML = `<h4>留言給 ${E(SELLER_NAME)}</h4><p class="ch-sub">有問題可以直接在這裡傳訊息，${E(SELLER_NAME)} 回覆時會寄信到你下單的信箱，也可以回到這裡查看。</p>
       <div class="ch-box">
-        <div class="ch-list" aria-live="polite"><div class="ch-empty">載入留言中…</div></div>
-        <div class="ch-in">
-          <textarea rows="1" maxlength="500" placeholder="輸入訊息…" aria-label="留言內容"></textarea>
-          <button class="ch-send" type="button" aria-label="送出留言" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+        <div class="ch-lw">
+          <div class="ch-list" aria-live="polite"><div class="ch-empty">載入留言中…</div></div>
+          <button class="ch-down" type="button" hidden>↓ 回到最新</button>
+        </div>
+        <div class="ch-foot">
+          <div class="ch-q">${QUICK.map((q, i) => `<button type="button" data-i="${i}">${E(q.l)}</button>`).join("")}</div>
+          <div class="ch-in">
+            <textarea rows="1" maxlength="500" placeholder="輸入訊息…" aria-label="留言內容"></textarea>
+            <button class="ch-send" type="button" aria-label="送出留言" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+          </div>
         </div>
       </div>
       <p class="ch-cnt" hidden></p><p class="err" role="alert"></p>`;
     body.appendChild(div);
 
     const list = div.querySelector(".ch-list"), ta = div.querySelector("textarea"), btn = div.querySelector(".ch-send"),
-      err = div.querySelector(".err"), cnt = div.querySelector(".ch-cnt");
-    let msgs = [], pending = [], sig = "", sending = false;
+      err = div.querySelector(".err"), cnt = div.querySelector(".ch-cnt"), down = div.querySelector(".ch-down"), quick = div.querySelector(".ch-q");
+    let msgs = [], pending = [], sig = "", sending = false, loaded = false, newFrom = Infinity, hasNew = false;
 
     const multi = () => new Set(msgs.map(m => m.no).filter(Boolean)).size > 1;
-    function render(forceBottom) {
-      const near = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
-      list.innerHTML = bubbles(msgs.concat(pending), multi());
-      if (forceBottom || near) list.scrollTop = list.scrollHeight;
+    const away = () => list.scrollHeight - list.scrollTop - list.clientHeight;
+    function updDown() {
+      if (away() <= 80) hasNew = false;
+      down.hidden = away() <= 80;
+      down.textContent = hasNew ? "↓ 有新訊息" : "↓ 回到最新";
     }
+    function render(forceBottom) {
+      const near = away() < 60;
+      if (!near && !forceBottom && newFrom !== Infinity) hasNew = true;
+      list.innerHTML = bubbles(msgs.concat(pending), multi(), loaded && msgs.length === 0, newFrom);
+      newFrom = Infinity;
+      if (forceBottom || near) list.scrollTop = list.scrollHeight;
+      updDown();
+    }
+
+    // 只有留言區真的滑到畫面裡，才算買家「看過」新回覆
+    let visible = typeof IntersectionObserver === "undefined", io = null;
+    if (!visible) {
+      io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && loaded) markSeen(o.orderNo, msgs); }, { threshold: 0.3 });
+      io.observe(div);
+    }
+
     async function load(first) {
       try {
         const j = await post({ action: "msgList", orderNo: o.orderNo, email: email });
         if (!j.ok) throw new Error(j.error);
         const s = JSON.stringify(j.msgs);
         if (!first && s === sig) return;          // 沒有新留言就不重畫，避免畫面跳動
-        sig = s; msgs = j.msgs; render(first);
+        if (!first && j.msgs.length > msgs.length) newFrom = msgs.length;
+        sig = s; msgs = j.msgs; loaded = true; render(first);
+        if (visible) markSeen(o.orderNo, msgs);
       } catch (e) {
         if (!first) return;
         list.innerHTML = `<div class="ch-empty">暫時無法載入留言<br><button type="button">重試</button></div>`;
@@ -116,6 +224,7 @@
       ta.style.height = "auto";
       ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
       btn.disabled = sending || !ta.value.trim();
+      quick.hidden = !!ta.value;
       const n = ta.value.length;
       cnt.hidden = n < 400; cnt.textContent = n + " / 500";
     }
@@ -131,7 +240,7 @@
         if (!j.ok) throw new Error(j.error || "送出失敗");
         pending = pending.filter(x => x !== tmp);
         msgs = msgs.concat({ from: "你", t: twNow(), text: text, no: o.orderNo });
-        sig = ""; render(true);
+        sig = ""; loaded = true; render(true);
         load(false);                               // 再向伺服器確認一次
       } catch (e) {
         pending = pending.filter(x => x !== tmp); render(true);
@@ -149,11 +258,18 @@
         e.preventDefault(); send();
       }
     });
+    quick.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      ta.value = QUICK[+b.dataset.i].t; sync(); ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    list.addEventListener("scroll", updDown);
+    down.onclick = () => { hasNew = false; list.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); };
 
     load(true);
-    // 視窗開著時，每 30 秒自動檢查賣家有沒有新回覆；視窗關掉就停止
+    // 視窗開著時，每 30 秒自動檢查有沒有新回覆；視窗關掉就停止
     const iv = setInterval(() => {
-      if (!div.isConnected) { clearInterval(iv); return; }
+      if (!div.isConnected) { clearInterval(iv); if (io) io.disconnect(); return; }
       if (!document.hidden && !sending) load(false);
     }, 30000);
   };
