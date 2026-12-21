@@ -829,9 +829,9 @@ const CONFIG = {
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
   STAGES: ["已下單", "等待發貨", "已到集運", "已到貨"],
   AFTER_ORDER_NOTE: "商品會依到貨時間分批通知你到賣貨便下單，不同商品的到貨時間不同。",
-  PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請填寫此表單回傳方便對帳，附上帳號末五碼。\n\n※ 下單後 24 小時內未匯款並回傳資料，訂單將自動取消。",
+  PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請到網站右上角「查詢訂單」回報帳號末五碼，方便對帳。\n\n※ 下單後 24 小時內未匯款並回報，訂單將自動取消。",
   PAYMENT_ACCOUNT: "699507654995",               // 「複製帳號」按鈕複製的內容，留空就不顯示按鈕（請與上方 PAYMENT_INFO 的帳號一致）
-  PAYMENT_FORM_URL: "https://forms.gle/hJpEUVZed646t3z78",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
+  PAYMENT_FORM_URL: "",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
   FOOTER: "有任何訂單問題，歡迎聯絡我：",
   CONTACT: { ig: "_chen_mm", threads: "_chen_mm", email: "jich6625@gmail.com" }
 };
@@ -1539,6 +1539,7 @@ async function submitOrder(e){
       <div class="pay">${esc(payInfo(Date.now(), getOrders().find(x=>x.no===orderNo)))}</div>
       ${copyAcctBtn()}
       ${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}
+      <button class="btn" type="button" data-act="payview" data-no="${esc(orderNo)}" data-email="${esc(email)}" style="margin-top:12px">匯款完成，回報末五碼</button>
       <p class="hint" style="margin-top:12px">確認信與匯款資訊已寄到 ${esc(email)}，若沒收到請檢查垃圾郵件。之後可以用右上角的「查詢訂單」查看付款與出貨狀態。</p></div></div>
     <div class="sheet-f"><button class="btn" data-act="close">完成</button></div>`);
 }
@@ -1546,7 +1547,7 @@ async function submitOrder(e){
 /* ---- 購買須知 ---- */
 // 內容寫在這裡，要改文字直接改 CONFIG_NOTICE（每一項：t＝標題、d＝內容，d 可用 \n 換行）
 const CONFIG_NOTICE = [
-  {t:"付款與對帳", d:`下單後 ${CONFIG.DEFAULT_PAY_HOURS} 小時內匯款並填寫匯款回報表單（附帳號末五碼）；有截團時間的團，最晚到截團時間為止。\n逾期未付款，訂單會自動取消。\n收到款項、完成對帳後，訂單狀態才會顯示「已付款(完成對帳)」。`},
+  {t:"付款與對帳", d:`下單後 ${CONFIG.DEFAULT_PAY_HOURS} 小時內匯款，並到「查詢訂單」回報帳號末五碼；有截團時間的團，最晚到截團時間為止。\n逾期未付款，訂單會自動取消。\n收到款項、完成對帳後，訂單狀態才會顯示「已付款(完成對帳)」。`},
   {t:"尾款與運費", d:`每個團的付款方式不同，以該團的「匯款方式」為準：\n・先扣尾款的團：下單時先扣 ${CONFIG.BALANCE} 元尾款，商品到貨後在賣貨便另外收取。\n・先付全額的團：商品運回台灣後，再補國際運費，屆時會另外通知你到賣貨便下單支付。`},
   {t:"預購與代購", d:`預購、代購商品下單後，不接受取消或更換款式，請確認款式、數量再結帳。\n商品一經向官方下單（訂單進度顯示「已下單」後），不接受退款或棄單；到貨後請務必到賣貨便下單並取貨。\n唯一的例外是官方缺貨、代購失敗，會退還該項商品的金額（見第 7 項）。\n商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。`},
   {t:"訂單進度", d:`用右上角「查詢訂單」就能看到最新進度：\n訂單成立 → 付款對帳 → 代購下單 → 等待出貨 → 已到集運（待運回）→ 運回中 → 已到台灣 → 已出貨。\n「未出貨」是正常的，代表商品還在代購、運送途中，目前不需要任何動作。`},
@@ -1701,7 +1702,7 @@ function orderTimeline(x){
   const rest = pro.split("｜").slice(1).join(" ");
   const sub = [
     md ? `${+md[1]}/${+md[2]}` : "",
-    paid ? "已完成" : issue ? "帳款有問題" : /已付款/.test(pay) ? "對帳中" : "待付款",
+    paid ? "已完成" : issue ? "帳款有問題" : /已付款|待對帳/.test(pay) ? "對帳中" : "待付款",
     ordered ? "已下單\n" + rest : (paid ? "等待下一批" : ""),
     "等待中",
     atHub ? "待運回" : "尚未到集運",
@@ -1900,6 +1901,35 @@ async function submitMerge(){
     showOrder(o, email);
   }catch(ex){ btn.disabled = false; btn.textContent = "送出合併出貨申請"; err.textContent = friendlyErr(ex.message, "目前送出人數很多，請稍後再試一次"); }
 }
+/* ---- 匯款回報（後端 action: "payReport"） ---- */
+function payReportBox(o, email){
+  if(!email) return "";
+  const list = allOrdersOf(o).filter(x=>(isUnpaid(x) || /有問題/.test(String(x.payStatus||""))) && !/取消/.test(String(x.payStatus||"")+String(x.shipStatus||"")));
+  if(!list.length) return "";
+  return `<div class="mergebox"><p class="mg-t">匯款回報</p>
+    <p class="hint">勾選這次匯款包含的訂單，再填匯出帳號的末五碼。</p>
+    <div>${list.map(x=>`<label class="mg-row"><input type="checkbox" class="pr-ck" value="${esc(x.orderNo)}" checked><span class="mg-no">${esc(x.orderNo)}</span><span>${fmt(x.payNow)}</span></label>`).join("")}</div>
+    <label for="prLast" style="display:block;margin:10px 0 6px;font-weight:700">帳號末五碼</label><input id="prLast" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="例如 01234" style="box-sizing:border-box;width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)">
+    <p class="err" id="prErr" role="alert"></p>
+    <button class="btn" type="button" id="prBtn" data-act="payreport">送出匯款回報</button></div>`;
+}
+async function submitPayReport(){
+  const o = shownOrder && shownOrder.o, email = shownOrder && shownOrder.email; if(!o || !email) return;
+  const err = $("#prErr"), btn = $("#prBtn");
+  const nos = [...document.querySelectorAll(".pr-ck:checked")].map(x=>x.value), last5 = $("#prLast").value.trim();
+  if(!nos.length){ err.textContent = "請至少勾選 1 筆訂單。"; return; }
+  if(!/^\d{5}$/.test(last5)){ err.textContent = "請填寫帳號末五碼（5 個數字）。"; return; }
+  btn.disabled = true; btn.textContent = "送出中…"; err.textContent = "";
+  try{
+    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({action:"payReport", email, nos, last5})});
+    const j = await r.json();
+    if(!j.ok || !Array.isArray(j.done)) throw new Error(j.error || "回報失敗");
+    [o].concat(o.orders||[]).forEach(x=>{ if(j.done.includes(x.orderNo)) x.payStatus = "待對帳"; });
+    noteDue(o, email);
+    toast("已收到匯款回報，對帳後會更新狀態");
+    showOrder(o, email);
+  }catch(ex){ btn.disabled = false; btn.textContent = "送出匯款回報"; err.textContent = friendlyErr(ex.message, "目前送出人數很多，請稍後再試一次"); }
+}
 function showOrder(o, email){
   shownOrder = {o, email};
   const nl = orderNosFor(o, email), nos = nl.nos;
@@ -1917,6 +1947,7 @@ function showOrder(o, email){
       ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
+      ${payReportBox(o, email)}
       ${mergeNotice(o, email)}
       ${sellerBox(o, nos, nl)}
       ${mergeBox(o, email)}
@@ -1981,6 +2012,7 @@ document.addEventListener("click", e=>{
   if(a==="cart"){ coGrp = null; renderCart(); }
   if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
+  if(a==="payreport") submitPayReport();
   if(a==="mergeship") submitMerge();
   if(a==="mergecancel") cancelMerge(t.dataset.nos);
   if(a==="checkout"){ coGrp = null; renderCheckout(); }
