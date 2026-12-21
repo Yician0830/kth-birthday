@@ -3,6 +3,9 @@
   const SELLER_AVATAR = "avatar.jpg";   // 頭貼照片：把照片放在和 msgbox.js 同一個資料夾，檔名要一樣；留空或找不到檔案就改顯示文字
   const SELLER_NAME = "1000";   // 畫面上顯示的賣家名字（資料庫裡仍是「賣家」，不用改）
   const WELCOME = "嗨～有任何訂單問題都可以在這裡問我 😊\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 還沒有留言時顯示的招呼（只在畫面上，不會寫進試算表）
+  const WELCOME_XMAS = "🎄 聖誕快樂～有任何訂單問題都可以在這裡問我\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 聖誕期間（12/1～1/2）改用這句
+  const isXmas = () => document.documentElement.classList.contains("xmas");
+  const DECO = '<div class="ch-deco" aria-hidden="true"><svg class="ch-sk l" viewBox="0 0 28 34"><circle cx="14" cy="2.5" r="2" fill="none" stroke="#c9a24b" stroke-width="1.2"/><path class="bd" d="M7 8h14v14q0 3-3 5l-7 4q-4 2-6-1q-2-3 1-5l1-1z"/><rect x="7" y="14" width="14" height="2.2" fill="#e6c46a"/><rect x="5" y="5" width="18" height="6" rx="2" fill="#fff" stroke="#d9d0e8" stroke-width=".8"/><circle cx="6.5" cy="29.5" r="2.4" fill="#fff" opacity=".9"/></svg><span>Merry Christmas</span><svg class="ch-sk r" viewBox="0 0 28 34"><circle cx="14" cy="2.5" r="2" fill="none" stroke="#c9a24b" stroke-width="1.2"/><path class="bd" d="M7 8h14v14q0 3-3 5l-7 4q-4 2-6-1q-2-3 1-5l1-1z"/><rect x="7" y="14" width="14" height="2.2" fill="#e6c46a"/><rect x="5" y="5" width="18" height="6" rx="2" fill="#fff" stroke="#d9d0e8" stroke-width=".8"/><circle cx="6.5" cy="29.5" r="2.4" fill="#fff" opacity=".9"/></svg></div>';
   const QUICK = [   // 輸入框上方的快速提問按鈕：l＝按鈕文字、t＝點下去填入輸入框的內容
     { l: "什麼時候到貨？", t: "請問我的訂單大概什麼時候會到貨？" },
     { l: "已匯款，請確認", t: "我已經匯款了，請幫我確認一下。" },
@@ -14,6 +17,8 @@
   const st = document.createElement("style");
   // 注意：index.html 有 *{border-radius:0!important}，所以圓角都要加 !important 才會生效
   st.textContent = `
+/* 電腦版：有聊天室的訂單狀態視窗加寬，快速提問按鈕才不會被擠到 */
+@media (min-width:720px){.sheet:has(.msgbox){width:560px}}
 .msgbox{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .msgbox h4{margin:0 0 4px;font-size:15px}
 .ch-sub{margin:0 0 10px;font-size:12px;color:var(--muted)}
@@ -32,7 +37,7 @@
 .ch-r{display:flex;align-items:flex-start;gap:8px}
 .ch-r.me{flex-direction:row-reverse}
 .ch-r.cont{margin-top:-6px}
-.ch-av{position:relative;overflow:hidden;flex:none;width:34px;height:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
+.ch-av{position:relative;flex:none;width:34px;height:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
 .ch-av.ghost{visibility:hidden}
 .ch-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 .ch-nm{margin:0 0 3px 2px;font-size:12px;font-weight:700;color:var(--muted)}
@@ -48,8 +53,7 @@
 .ch-empty{margin:auto;padding:24px 0;text-align:center;color:var(--muted);font-size:13px;line-height:1.7}
 .ch-empty button{margin-top:6px;border:1px solid var(--line);background:var(--surface);color:var(--accent);padding:4px 14px;font-size:13px;font-weight:700;border-radius:99px!important}
 .ch-foot{border-top:1px solid var(--line);background:var(--surface)}
-.ch-q{display:flex;gap:6px;padding:8px 8px 0;overflow-x:auto;scrollbar-width:none}
-.ch-q::-webkit-scrollbar{display:none}
+.ch-q{display:flex;flex-wrap:wrap;gap:6px;padding:8px 8px 0}
 .ch-q[hidden]{display:none}
 .ch-q button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--accent);font-size:12.5px;padding:5px 12px;white-space:nowrap;border-radius:99px!important}
 .ch-q button:hover{border-color:var(--accent)}
@@ -71,6 +75,20 @@
 .xmas .ch-r.me .ch-b{border-color:color-mix(in srgb,var(--xred) 24%,var(--surface))}
 .xmas .ch-q button{border-color:color-mix(in srgb,var(--xgreen) 35%,var(--line))}
 .xmas .ch-send{box-shadow:0 0 0 3px color-mix(in srgb,var(--xred) 22%,transparent)}
+/* 聊天室聖誕裝飾：頂端燈串＋兩隻搖晃的聖誕襪、頭貼戴聖誕帽、背景淡淡的雪點 */
+.ch-deco{position:relative;flex:none;height:40px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);pointer-events:none}
+.ch-deco::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='12' viewBox='0 0 72 12'%3E%3Cpath d='M0 1Q9 6 18 1Q27 6 36 1Q45 6 54 1Q63 6 72 1' fill='none' stroke='%238d84a3' stroke-opacity='.55'/%3E%3Ccircle cx='9' cy='6.6' r='2.2' fill='%23c8283f'/%3E%3Ccircle cx='27' cy='6.6' r='2.2' fill='%23e6c46a'/%3E%3Ccircle cx='45' cy='6.6' r='2.2' fill='%23a98cf0'/%3E%3Ccircle cx='63' cy='6.6' r='2.2' fill='%23fff' stroke='%23d9d0e8' stroke-width='.6'/%3E%3C/svg%3E") repeat-x left top/72px 12px}
+.ch-deco span{font-family:var(--font-serif,inherit);font-size:10.5px;letter-spacing:.24em;color:var(--muted)}
+.ch-sk{position:absolute;top:5px;width:24px;height:30px;transform-origin:50% 0}
+.ch-sk.l{left:16px}.ch-sk.r{right:16px}
+.ch-sk .bd{fill:var(--xred,#a8232f)}.ch-sk.r .bd{fill:var(--accent)}
+.xmas .ch-av:not(.ghost)::after{content:"";position:absolute;left:-5px;top:-10px;width:22px;height:18px;transform:rotate(-14deg);pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath d='M5 27C6 12 18 3 32 7c-3 6-2 14 4 20z' fill='%23a8232f'/%3E%3Crect x='2.5' y='24.5' width='36' height='7' fill='%23fff' stroke='%23d9d0e8' stroke-width='.8'/%3E%3Ccircle cx='34.5' cy='7' r='4.2' fill='%23fff' stroke='%23d9d0e8' stroke-width='.8'/%3E%3C/svg%3E") center/contain no-repeat}
+.xmas .ch-list{background:radial-gradient(circle at 20% 30%,rgba(150,130,210,.22) 0 1.6px,transparent 2.2px) 0 0/97px 83px,radial-gradient(circle at 70% 60%,rgba(150,130,210,.16) 0 1.2px,transparent 2px) 0 0/61px 71px,radial-gradient(circle at 40% 80%,rgba(150,130,210,.2) 0 2px,transparent 2.6px) 0 0/113px 101px;background-attachment:local,local,local}
+@media (prefers-reduced-motion:no-preference){
+.ch-deco::before{animation:chlight 2.8s ease-in-out infinite}
+.ch-sk.l{animation:chsw 3.6s ease-in-out infinite}.ch-sk.r{animation:chsw 3.6s ease-in-out -1.8s infinite}
+@keyframes chlight{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes chsw{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}}
 @media (prefers-reduced-motion:no-preference){.ch-r.pend,.ch-r.new{animation:chpop .2s ease-out}@keyframes chpop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}`;
   document.head.appendChild(st);
 
@@ -152,7 +170,7 @@
   function bubbles(list, multi, welcome, newFrom, tail) {
     let html = "", lastDay = "", prev = null;
     if (welcome) {
-      html += `<div class="ch-r sv">${avHtml(false)}<div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(WELCOME)}</div></div></div>`;
+      html += `<div class="ch-r sv">${avHtml(false)}<div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(isXmas() ? WELCOME_XMAS : WELCOME)}</div></div></div>`;
       prev = false;
     }
     list.forEach((m, i) => {
@@ -199,6 +217,7 @@
       </div>
       <p class="ch-cnt" hidden></p><p class="err" role="alert"></p>`;
     body.appendChild(div);
+    if (isXmas()) div.querySelector(".ch-box").insertAdjacentHTML("afterbegin", DECO);   // 聖誕期間才有的裝飾
 
     const list = div.querySelector(".ch-list"), ta = div.querySelector("textarea"), btn = div.querySelector(".ch-send"),
       err = div.querySelector(".err"), cnt = div.querySelector(".ch-cnt"), down = div.querySelector(".ch-down"), quick = div.querySelector(".ch-q");
@@ -225,7 +244,7 @@
       const toggle = past.length ? `<button type="button" class="ch-past">${showPast ? "收合" : "查看"}已結案的對話${pastN ? "（" + pastN + " 則）" : ""}</button>` : "";
       list.innerHTML = toggle + (showPast ? bubbles(past, multi(), false, Infinity, false) : "")
         + bubbles(cur, multi(), welcome, newFrom - cut, lastIsClose);
-      ta.placeholder = lastIsClose ? "有新問題？直接輸入就會開啟新的對話…" : "輸入訊息…";
+      ta.placeholder = lastIsClose ? "有新問題？直接輸入…" : "輸入訊息…";
       newFrom = Infinity;
       if (forceBottom || near) list.scrollTop = list.scrollHeight;
       updDown();
