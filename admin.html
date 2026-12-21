@@ -59,7 +59,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
   <div id="bar">
     <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button></div>
     <div class="row">
-      <button class="p" data-a="paid">已付款(對帳完成)</button><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
+      <button class="p" data-a="paid">已付款(對帳完成)</button><select id="shipSel"><option value="">改出貨狀態…</option><option>未出貨</option><option>已到集運</option><option>運回中</option><option>到貨待下單</option><option>待出貨</option><option>已出貨</option><option>已完成</option></select><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
       <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
       <button class="d" data-a="cancel">取消訂單</button><button class="d" data-a="restore">復原取消</button><button class="d" data-a="abandon">標記棄單</button>
     </div>
@@ -108,7 +108,7 @@ function render(){
   $("#list").innerHTML=v.length?v.map(o=>{const k=cat(o);
     return `<div class="c k-${k}${sel.has(o.no)?" on":""}" data-no="${esc(o.no)}">
       <div class="r1"><b>${esc(o.no)}</b><span><span class="tag">${esc(o.pay||"未付款")}</span> <span class="tag s">${esc(o.ship||"未出貨")}</span></span></div>
-      <div class="m">${esc(o.time)}・${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
+      <div class="m">${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
       <pre>${esc(o.detail)}</pre>
       <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
       ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${o.abn?`<div class="nt" style="background:#fde8e8">${esc(o.abn)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
@@ -157,6 +157,8 @@ $("#list").onclick=e=>{const c=e.target.closest(".c");if(!c)return;const n=c.dat
   sel.has(n)?sel.delete(n):sel.add(n);c.classList.toggle("on");bar()};
 $("#all").onclick=()=>{visible().forEach(o=>sel.add(o.no));render()};
 $("#none").onclick=()=>{sel=new Set();render()};
+$("#shipSel").onchange=e=>{const v=e.target.value;e.target.value="";if(!v)return;
+  ACTS.ship=["adminPay",{ship:v},"把出貨狀態改成「"+v+"」"];run("ship")};
 $("#bar").onclick=e=>{const a=e.target.dataset.a;if(a)run(a)};
 $("#note").onclick=async()=>{
   const o=orders.find(x=>x.no===[...sel][0]);const t=prompt("賣家備註（買家查詢訂單時會看到，留空＝清除）",o?o.note:"");
