@@ -275,8 +275,8 @@ footer{padding-top:48px}
 .ov-gh[aria-pressed="true"] .ov-pg{color:inherit;opacity:.9}
 .pgbox{margin:2px 0 4px}
 .pg{display:flex;gap:4px}
-.pg i{flex:1;height:5px;border-radius:99px;background:var(--line)}
-.pg i.done{background:var(--glow)}
+.pg i{flex:1;height:4px;border-radius:0;padding:0;background:var(--line)}
+.pg i.ok{background:var(--glow)}
 .pg i.now{background:var(--accent)}
 .pg-t{margin:4px 0 0;font-size:12px;font-weight:700;color:var(--accent)}
 
@@ -382,9 +382,10 @@ header.top{box-shadow:0 6px 24px -18px color-mix(in srgb,var(--accent) 70%,trans
 
 /* 出貨進度條：更粗、更清楚 */
 .pgbox{margin:6px 0 2px}
-.pg{gap:5px}
-.pg i{height:6px}
-.pg-t{display:inline-flex;align-items:center;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--lilac-soft);font-size:12px}
+.pg{gap:3px}
+.pg i{height:4px}
+.pg-t{display:flex;align-items:baseline;justify-content:space-between;margin-top:6px;padding:0;background:none;font-size:12px;letter-spacing:.04em}
+.pg-t em{font-style:normal;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* 頁尾 */
 footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
@@ -492,7 +493,6 @@ body::before{background:color-mix(in srgb,var(--bg) 92%,transparent)}
 .opt{border-radius:10px;background-color:var(--surface);border-color:var(--line)}
 .wl{border-radius:10px}
 .bonus{border-radius:6px}
-.pg-t{border-radius:6px}
 
 /* 購物車、表單 */
 .sheet{border-radius:16px 16px 0 0;box-shadow:0 -10px 40px rgba(36,26,61,.22)}
@@ -766,6 +766,54 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .lk-links{display:flex;flex-wrap:wrap;gap:4px 14px}
 .lk-links a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 .mg-undo{border:0;background:none;color:var(--muted);text-decoration:underline;text-underline-offset:2px;padding:0;font-size:12px}
+
+/* 訂單進度：直式步驟條（方形節點＋連接線；已完成＝實心打勾，目前＝強調，未到＝灰框） */
+ol.tl8{display:block;margin:6px 0 10px;padding:16px 2px 14px}
+ol.tl8 li,ol.tl8 li.now,ol.tl8 li.bad{display:grid;grid-template-columns:20px minmax(0,1fr) auto;column-gap:14px;align-items:start;text-align:left;position:relative;margin:0;padding:0 0 20px;background:none;border-radius:0}
+ol.tl8 li:last-child{padding-bottom:0}
+ol.tl8 li::before{content:none!important}
+ol.tl8 li::after{content:""!important;position:absolute!important;left:9px!important;top:24px!important;bottom:4px!important;width:2px;height:auto!important;transform:none!important;background:var(--line);font-size:0!important}
+ol.tl8 li:last-child::after{content:none!important}
+ol.tl8 li.done::after{background:var(--accent)}
+ol.tl8 li i{grid-column:1;box-sizing:border-box;width:20px;height:20px;margin:0;border:2px solid var(--line);border-radius:0!important;background:var(--surface);box-shadow:none}
+ol.tl8 li.done i{background:var(--accent);border-color:var(--accent)}
+ol.tl8 li.done i::after{left:5px;top:1px;width:4px;height:9px;border-color:var(--accent-fg);border-width:0 2px 2px 0}
+ol.tl8 li.now i{width:20px;height:20px;border:2px solid var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--surface),0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
+ol.tl8 li.bad i{width:20px;height:20px;border:2px solid var(--danger);background:var(--danger);box-shadow:inset 0 0 0 3px var(--surface),0 0 0 4px color-mix(in srgb,var(--danger) 22%,transparent)}
+ol.tl8 li b{grid-column:2;font-size:14px;line-height:20px;font-weight:500;letter-spacing:.03em;color:var(--muted);text-align:left}
+ol.tl8 li.done b{color:var(--fg);font-weight:700}
+ol.tl8 li.now b{font-size:15px;font-weight:800;color:var(--accent)}
+ol.tl8 li.bad b{font-size:15px;font-weight:800;color:var(--danger)}
+ol.tl8 li span{grid-column:3;margin:0;max-width:11em;font-size:12px;line-height:20px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+ol.tl8 li.now span{color:var(--accent);font-weight:700}
+ol.tl8 li.bad span{color:var(--danger);font-weight:700}
+ol.tl8 li span:empty{display:none}
+ol.tl8 li.now i{animation:none!important}
+
+/* 動態效果：步驟依序滑入、連接線向下畫出、勾勾彈出、目前步驟外圈擴散＋虛線流動（尊重「減少動態效果」設定） */
+@media (prefers-reduced-motion:no-preference){
+@keyframes tlin{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+@keyframes tlline{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+@keyframes tlpop{0%{transform:rotate(45deg) scale(0)}70%{transform:rotate(45deg) scale(1.25)}100%{transform:rotate(45deg) scale(1)}}
+@keyframes tlring{0%{transform:scale(1);opacity:.75}100%{transform:scale(2);opacity:0}}
+@keyframes tlflow{to{background-position:0 10px}}
+@keyframes tlshine{from{background-position:200% 0}to{background-position:0 0}}
+ol.tl8 li:nth-child(1){--d:0.00s}
+ol.tl8 li:nth-child(2){--d:0.07s}
+ol.tl8 li:nth-child(3){--d:0.14s}
+ol.tl8 li:nth-child(4){--d:0.21s}
+ol.tl8 li:nth-child(5){--d:0.28s}
+ol.tl8 li:nth-child(6){--d:0.35s}
+ol.tl8 li:nth-child(7){--d:0.42s}
+ol.tl8 li:nth-child(8){--d:0.49s}
+ol.tl8 li{animation:tlin .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+ol.tl8 li.done::after{transform-origin:top;animation:tlline .45s ease-out both;animation-delay:calc(var(--d,0s) + .2s)}
+ol.tl8 li.done i::after{animation:tlpop .4s ease-out both;animation-delay:calc(var(--d,0s) + .15s)}
+ol.tl8 li.now i::before,ol.tl8 li.bad i::before{content:"";position:absolute;inset:-2px;border:2px solid var(--accent);pointer-events:none;animation:tlring 1.8s ease-out .6s infinite}
+ol.tl8 li.bad i::before{border-color:var(--danger)}
+ol.tl8 li.now::after{background:repeating-linear-gradient(180deg,var(--accent) 0 5px,transparent 5px 10px);animation:tlflow .9s linear infinite}
+.pg i.now{background:linear-gradient(90deg,var(--accent) 0,var(--glow) 50%,var(--accent) 100%);background-size:200% 100%;animation:tlshine 2.2s linear infinite}
+}
 </style>
 </head>
 <body>
@@ -1127,8 +1175,8 @@ function descHtml(d){
 function stageBar(p){
   if(!p.progress || p.progress==="開團中") return "";   // 「開團中」從卡片本身（能不能按「加入」）就看得出來，不重複顯示
   const i = stageIdx(p);
-  const dots = i<0 ? "" : `<div class="pg" role="img" aria-label="進度：${esc(p.progress)}">${CONFIG.STAGES.map((s,k)=>`<i class="${k<i?"done":k===i?"now":""}"></i>`).join("")}</div>`;
-  return `<div class="pgbox">${dots}<p class="pg-t">${esc(p.progress)}</p></div>`;
+  const dots = i<0 ? "" : `<div class="pg" role="img" aria-label="進度：${esc(p.progress)}">${CONFIG.STAGES.map((s,k)=>`<i class="${k<i?"ok":k===i?"now":""}"></i>`).join("")}</div>`;
+  return `<div class="pgbox">${dots}<p class="pg-t"><span>${esc(p.progress)}</span>${i>=0?`<em>${i+1} / ${CONFIG.STAGES.length}</em>`:""}</p></div>`;
 }
 function stageSummary(items){
   const cnt = {}, order = [];
