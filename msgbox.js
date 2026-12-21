@@ -21,6 +21,12 @@
 .ch-list{display:flex;flex-direction:column;gap:10px;padding:14px 12px;min-height:140px;max-height:320px;overflow-y:auto;overscroll-behavior:contain}
 .ch-down{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);border:1px solid var(--line);background:var(--surface);color:var(--accent);font-size:12px;font-weight:700;padding:4px 12px;white-space:nowrap;box-shadow:0 1px 3px rgba(42,33,64,.18);border-radius:99px!important}
 .ch-down[hidden]{display:none}
+.ch-end{display:flex;flex-direction:column;align-items:center;gap:4px;margin:6px 0 2px;text-align:center}
+.ch-endp{font-size:11px;font-weight:700;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--ok) 30%,var(--line));padding:2px 12px;border-radius:99px!important}
+.ch-endn{max-width:85%;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.ch-endh{font-size:12px;color:var(--muted)}
+.ch-past{align-self:center;flex:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12px;padding:3px 12px;border-radius:99px!important}
+.ch-past:hover{color:var(--accent);border-color:var(--accent)}
 .ch-day{align-self:center;font-size:11px;color:var(--muted);background:color-mix(in srgb,var(--line) 70%,transparent);padding:2px 10px;border-radius:99px!important}
 .ch-r{display:flex;align-items:flex-start;gap:8px}
 .ch-r.me{flex-direction:row-reverse}
@@ -69,7 +75,13 @@
 
   const post = async b => (await fetch(CONFIG.ORDER_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(b) })).json();
   const isSeller = m => m.from === "賣家";
-  const sellerN = list => list.filter(isSeller).length;
+  /* 結案：賣家在試算表留言區新增一列，「賣家」那欄照常填「賣家」，內容以【結案】開頭（也可以是 [結案] 或 /結案）。
+     例如：【結案】問題已處理完畢，謝謝你！　→　畫面會出現「已結案」標記，後面再留言就是新的聊天室。 */
+  const CLOSE_RE = /^\s*(?:【結案】|\[結案\]|\/結案)\s*/;
+  const isClose = m => m.closed === true || m.type === "close" || (isSeller(m) && CLOSE_RE.test(String(m.text || "")));
+  const closeNote = m => String(m.text || "").replace(CLOSE_RE, "").trim();
+  // 計算「賣家回覆數」：只有結案標記、沒有附話的，不算新回覆（不會跳紅點）
+  const sellerN = list => list.filter(m => isSeller(m) && (!isClose(m) || closeNote(m))).length;
   const twNow = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 
   // "2026-12-21 17:02" → {d:"2026-12-21", hm:"17:02", md:"12/21"}
@@ -135,13 +147,21 @@
   }
 
   /* ---- 對話氣泡 ---- */
-  function bubbles(list, multi, welcome, newFrom) {
+  function bubbles(list, multi, welcome, newFrom, tail) {
     let html = "", lastDay = "", prev = null;
     if (welcome) {
       html += `<div class="ch-r sv"><span class="ch-av" aria-hidden="true">${E(SELLER_NAME)}</span><div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(WELCOME)}</div></div></div>`;
       prev = false;
     }
     list.forEach((m, i) => {
+      if (isClose(m)) {   // 結案標記：中間一條「已結案」，後面再留言就是新的聊天室
+        const cp = parseT(m.t), note = closeNote(m);
+        html += `<div class="ch-end"><span class="ch-endp">✓ 已結案${cp ? "・" + E(cp.md + " " + cp.hm) : ""}</span>`
+          + (note ? `<span class="ch-endn">${E(SELLER_NAME)}：${E(note)}</span>` : "")
+          + (tail && i === list.length - 1 ? `<span class="ch-endh">有新的問題，直接在下面輸入，就會開啟新的對話</span>` : "") + `</div>`;
+        prev = null; lastDay = "";
+        return;
+      }
       const p = parseT(m.t), me = !isSeller(m);
       if (p && p.d !== lastDay) { html += `<div class="ch-day">${E(dayLabel(p))}</div>`; lastDay = p.d; prev = null; }
       const cont = prev !== null && prev === me;
@@ -180,7 +200,7 @@
 
     const list = div.querySelector(".ch-list"), ta = div.querySelector("textarea"), btn = div.querySelector(".ch-send"),
       err = div.querySelector(".err"), cnt = div.querySelector(".ch-cnt"), down = div.querySelector(".ch-down"), quick = div.querySelector(".ch-q");
-    let msgs = [], pending = [], sig = "", sending = false, loaded = false, newFrom = Infinity, hasNew = false;
+    let msgs = [], pending = [], sig = "", sending = false, loaded = false, newFrom = Infinity, hasNew = false, showPast = false;
 
     const multi = () => new Set(msgs.map(m => m.no).filter(Boolean)).size > 1;
     const away = () => list.scrollHeight - list.scrollTop - list.clientHeight;
@@ -192,7 +212,18 @@
     function render(forceBottom) {
       const near = away() < 60;
       if (!near && !forceBottom && newFrom !== Infinity) hasNew = true;
-      list.innerHTML = bubbles(msgs.concat(pending), multi(), loaded && msgs.length === 0, newFrom);
+      // 以「最後一次結案」切成「已結案的舊對話」和「目前的對話」；結案是最後一則時，結案標記留在目前畫面，買家才看得到結案說明
+      const all = msgs.concat(pending);
+      let lc = -1; msgs.forEach((m, i) => { if (isClose(m)) lc = i; });
+      const lastIsClose = lc >= 0 && lc === msgs.length - 1 && !pending.length;
+      const cut = lastIsClose ? lc : lc + 1;
+      const past = all.slice(0, cut), cur = all.slice(cut);
+      const pastN = past.filter(m => !isClose(m)).length;
+      const welcome = loaded && !cur.some(m => !m.pending);
+      const toggle = past.length ? `<button type="button" class="ch-past">${showPast ? "收合" : "查看"}已結案的對話${pastN ? "（" + pastN + " 則）" : ""}</button>` : "";
+      list.innerHTML = toggle + (showPast ? bubbles(past, multi(), false, Infinity, false) : "")
+        + bubbles(cur, multi(), welcome, newFrom - cut, lastIsClose);
+      ta.placeholder = lastIsClose ? "有新問題？直接輸入就會開啟新的對話…" : "輸入訊息…";
       newFrom = Infinity;
       if (forceBottom || near) list.scrollTop = list.scrollHeight;
       updDown();
@@ -264,6 +295,11 @@
       ta.setSelectionRange(ta.value.length, ta.value.length);
     });
     list.addEventListener("scroll", updDown);
+    list.addEventListener("click", e => {   // 展開／收合已結案的舊對話
+      if (!e.target.closest(".ch-past")) return;
+      showPast = !showPast; render(false);
+      list.scrollTop = showPast ? 0 : list.scrollHeight; updDown();
+    });
     down.onclick = () => { hasNew = false; list.scrollTo({ top: list.scrollHeight, behavior: "smooth" }); };
 
     load(true);
