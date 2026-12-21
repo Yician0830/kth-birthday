@@ -736,7 +736,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .xmas footer::after{content:"聖誕快樂・新年快樂　Merry Christmas";display:block;margin:22px auto 0;padding-top:16px;
   font-family:var(--font-serif,var(--font-display));font-size:13px;letter-spacing:.14em;color:var(--muted);
   background:linear-gradient(90deg,var(--xred) 0 50%,var(--xgreen) 50% 100%) top center/56px 2px no-repeat}
-/* ===== /聖誕主題色點綴 =====
+/* ===== /聖誕主題色點綴 ===== */
 /* 即將截止的團：公告提醒 */
 .closeremind{margin:12px 0 0;padding:10px 14px;border:1.5px solid var(--warn);background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:14px;display:flex;flex-direction:column;gap:6px}
 .closeremind[hidden]{display:none}
@@ -1933,7 +1933,7 @@ function mergeReqsOf(o){
   const nosAll = new Set(allOrdersOf(o).map(x=>x.orderNo)), reqs = [], seenReq = new Set();
   (Array.isArray(o.mergeReq) ? o.mergeReq : []).concat(getMerges().filter(r=>Array.isArray(r.nos) && r.nos.every(n=>nosAll.has(n)))).forEach(r=>{
     const nos = (r.nos||[]).map(String), k = nos.slice().sort().join("|");
-    if(nos.length<2 || seenReq.has(k) || /撤回/.test(r.status||"")) return; seenReq.add(k); reqs.push({nos, status:r.status||"審核中"});
+    if(nos.length<2 || seenReq.has(k) || /撤回/.test(r.status||"")) return; seenReq.add(k); reqs.push({nos, status:r.status||"審核中", reason:r.reason||""});
   });
   return reqs;
 }
@@ -1967,7 +1967,7 @@ function mergeBox(o, email){
   const reqs = mergeReqsOf(o);
   const locked = new Set(); reqs.forEach(r=>{ if(!/無法|取消/.test(r.status)) r.nos.forEach(n=>locked.add(n)); });
   const free = canMerge.filter(x=>!locked.has(x.orderNo));
-  const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b>${/審核中/.test(r.status) ? `　<button type="button" class="mg-undo" data-act="mergecancel" data-nos="${esc(r.nos.join("、"))}">撤回申請</button>` : ""}</div>`).join("")}</div>` : "";
+  const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b>${/審核中/.test(r.status) ? `　<button type="button" class="mg-undo" data-act="mergecancel" data-nos="${esc(r.nos.join("、"))}">撤回申請</button>` : ""}${(/無法/.test(r.status) && r.reason) ? `<br><span class="hint">原因：${esc(r.reason)}。請各自到賣貨便下單。</span>` : ""}</div>`).join("")}</div>` : "";
   const form = free.length>=2 ? `<p class="hint">不同團的商品如果預計到貨日期相差在 2 個月內，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們在 3 天內確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
       <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}${arrivalLine(x)}</label>`).join("")}</div>
       <textarea id="mgNote" rows="2" maxlength="200" placeholder="備註（選填）"></textarea>
