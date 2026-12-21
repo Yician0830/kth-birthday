@@ -1282,7 +1282,7 @@ function renderGrid(){
     const img = ims.length>1
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
       : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
-    return `<article class="card${st==="ended"?" ended":""}" id="card-${esc(p.id)}">
+    return `<article class="card${(st==="ended"||out)?" ended":""}" id="card-${esc(p.id)}">
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
