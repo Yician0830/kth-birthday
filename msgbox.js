@@ -1,5 +1,6 @@
 /* 訂單狀態畫面最下面的「留言給 1000」（聊天室樣式）。index.html 只要在 </body> 前加一行：<script src="msgbox.js"></script> */
 (function () {
+  const SELLER_AVATAR = "avatar.jpg";   // 頭貼照片：把照片放在和 msgbox.js 同一個資料夾，檔名要一樣；留空或找不到檔案就改顯示文字
   const SELLER_NAME = "1000";   // 畫面上顯示的賣家名字（資料庫裡仍是「賣家」，不用改）
   const WELCOME = "嗨～有任何訂單問題都可以在這裡問我 😊\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 還沒有留言時顯示的招呼（只在畫面上，不會寫進試算表）
   const QUICK = [   // 輸入框上方的快速提問按鈕：l＝按鈕文字、t＝點下去填入輸入框的內容
@@ -31,14 +32,15 @@
 .ch-r{display:flex;align-items:flex-start;gap:8px}
 .ch-r.me{flex-direction:row-reverse}
 .ch-r.cont{margin-top:-6px}
-.ch-av{flex:none;width:34px;height:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
+.ch-av{position:relative;overflow:hidden;flex:none;width:34px;height:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:-.02em;border-radius:50%!important}
 .ch-av.ghost{visibility:hidden}
+.ch-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 .ch-nm{margin:0 0 3px 2px;font-size:12px;font-weight:700;color:var(--muted)}
 .ch-c{display:flex;flex-direction:column;min-width:0;max-width:78%}
 .ch-r.me .ch-c{align-items:flex-end}
 .ch-b{padding:8px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(42,33,64,.07);border-radius:16px!important}
 .ch-r.sv .ch-b{background:var(--surface);border:1px solid var(--line);border-top-left-radius:4px!important}
-.ch-r.me .ch-b{background:color-mix(in srgb,var(--accent) 15%,var(--surface));color:var(--fg);border:1px solid color-mix(in srgb,var(--accent) 22%,var(--surface));border-top-right-radius:4px!important}
+.ch-r.me .ch-b{background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:var(--fg);border:1px solid color-mix(in srgb,var(--accent) 13%,var(--surface));border-top-right-radius:4px!important}
 .ch-r.cont.sv .ch-b{border-top-left-radius:16px!important}
 .ch-r.cont.me .ch-b{border-top-right-radius:16px!important}
 .ch-m{margin-top:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -65,7 +67,6 @@
 .ch-new{margin-left:6px;padding:0 8px;font-size:11px;font-weight:700;line-height:1.7;background:var(--danger);color:#fff;border-radius:99px!important}
 /* 聖誕期間：跟整站一樣加一點酒紅、墨綠 */
 .xmas .ch-av{background:color-mix(in srgb,var(--xred) 14%,var(--surface));color:var(--xred)}
-.xmas .ch-nm{color:var(--xgreen)}
 .xmas .ch-r.sv .ch-b{border-color:color-mix(in srgb,var(--xgreen) 32%,var(--line))}
 .xmas .ch-r.me .ch-b{border-color:color-mix(in srgb,var(--xred) 24%,var(--surface))}
 .xmas .ch-q button{border-color:color-mix(in srgb,var(--xgreen) 35%,var(--line))}
@@ -147,10 +148,11 @@
   }
 
   /* ---- 對話氣泡 ---- */
+  const avHtml = ghost => `<span class="ch-av${ghost ? " ghost" : ""}" aria-hidden="true">${E(SELLER_NAME)}${SELLER_AVATAR ? `<img src="${E(SELLER_AVATAR)}" alt="" onerror="this.remove()">` : ""}</span>`;
   function bubbles(list, multi, welcome, newFrom, tail) {
     let html = "", lastDay = "", prev = null;
     if (welcome) {
-      html += `<div class="ch-r sv"><span class="ch-av" aria-hidden="true">${E(SELLER_NAME)}</span><div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(WELCOME)}</div></div></div>`;
+      html += `<div class="ch-r sv">${avHtml(false)}<div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(WELCOME)}</div></div></div>`;
       prev = false;
     }
     list.forEach((m, i) => {
@@ -168,7 +170,7 @@
       prev = me;
       const meta = m.pending ? "傳送中…" : (p ? p.hm : E(m.t)) + (multi && m.no ? "・" + E(m.no) : "");
       html += `<div class="ch-r ${me ? "me" : "sv"}${cont ? " cont" : ""}${m.pending ? " pend" : ""}${i >= newFrom ? " new" : ""}">`
-        + (me ? "" : `<span class="ch-av${cont ? " ghost" : ""}" aria-hidden="true">${E(SELLER_NAME)}</span>`)
+        + (me ? "" : avHtml(cont))
         + `<div class="ch-c">${(me || cont) ? "" : `<span class="ch-nm">${E(SELLER_NAME)}</span>`}<div class="ch-b">${E(m.text)}</div><span class="ch-m">${meta}</span></div></div>`;
     });
     return html;
