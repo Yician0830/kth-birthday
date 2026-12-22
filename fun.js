@@ -13,6 +13,11 @@
 .ww-r button[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}`;
   document.head.appendChild(st);
 
+  /* ---- 開團一覽：不重複顯示「進度：開團中」（左邊標籤已經寫了） ---- */
+  const origSummary = window.stageSummary;
+  window.stageSummary = items => origSummary(items.filter(p => p.progress !== "開團中"));
+  if (products.length) renderOverview();
+
   /* ---- 1. 進度條上的小包裹：從第一步跳到目前這一步 ---- */
   const BOX = '<svg class="pkg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v9l-9 5-9-5z" fill="#d9a066" stroke="#8a5a2b" stroke-width="1.2"/><path d="M3 8l9 5 9-5M12 13v9" fill="none" stroke="#8a5a2b" stroke-width="1.2"/><path d="M7.5 5.5l9 5" stroke="#6b3fd0" stroke-width="2.4"/></svg>';
   function runBox(ol) {
@@ -104,6 +109,7 @@
 .hero{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 40px rgba(36,26,61,.22)}
 .hero-img{position:relative;height:min(34vh,280px);background:var(--lilac-soft)}
 .hero-img{overflow:hidden}
+@media (max-width:640px){.hero-img img:nth-child(n+4){display:none}}
 .hero-img img{position:absolute;top:24px;left:30%;width:40%;height:calc(100% - 48px);object-fit:cover;filter:drop-shadow(0 6px 9px rgba(36,26,61,.3));transform:translateX(var(--x,0)) scale(var(--s,1))}
 .hero-t{display:flex;flex-direction:column;align-items:center;padding:20px 24px 14px}
 .hero-k{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--accent)}
