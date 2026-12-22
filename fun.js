@@ -117,6 +117,12 @@
 .hero .hero-go{margin-top:20px;background:var(--accent);color:var(--accent-fg);padding:13px;font-weight:700;letter-spacing:.12em}
 .hero .hero-skip{align-self:center;margin-top:6px;padding:8px 24px;background:none;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .hero button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){
+  .pop{animation:popfade .25s ease-out both}
+  .hero{animation:poprise .45s cubic-bezier(.2,.8,.3,1.15) .05s both}
+  @keyframes popfade{from{opacity:0}}
+  @keyframes poprise{from{opacity:0;transform:translateY(28px) scale(.94)}}
+}
 main .grphead,.xmas main .grphead{border-image:none;border-top:0;border-bottom:1px solid var(--line);margin-top:32px;padding-top:0}`;
   let timer = 0, lastFocus = null;
   const seen = k => { try { return sessionStorage.getItem("shop_pop") === k; } catch (e) { return false; } };
