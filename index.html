@@ -918,6 +918,14 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 .totop{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--accent);cursor:pointer}
 .totop[hidden]{display:none}
 body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+
+/* ===== 泰亨生日版（html.bday，12/26～12/31） ===== */
+.bdaybar{display:none}
+.bday .bdaybar{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;padding:14px 12px;background:var(--surface);border-top:1px solid #c9a45c;border-bottom:1px solid #c9a45c;font-family:var(--font-serif);color:var(--accent);letter-spacing:.14em;text-align:center}
+.bdaybar span{font-size:18px;font-weight:700}
+.bdaybar b{font-size:24px;color:#9a7428}
+.bday header.top{padding-top:16px}
+.bday .brand::after{content:"";position:absolute;left:0;top:-13px;width:26px;height:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%2034%27%3E%3Cg%20fill%3D%27%23fffaf0%27%20stroke%3D%27%236b4a32%27%20stroke-width%3D%272%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2720%27%20rx%3D%2715%27%20ry%3D%2713%27/%3E%3C/g%3E%3Cg%20fill%3D%27%236b4a32%27%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2723%27%20rx%3D%272.6%27%20ry%3D%271.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 </style>
 </head>
 <body>
@@ -934,6 +942,7 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
   </section>
+  <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b></div>
   <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
@@ -2350,25 +2359,31 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 /* ---- 聖誕節裝飾：聖誕帽與燈串用 CSS（html.xmas），飄雪用 canvas；CONFIG.XMAS = "auto"／"on"／"off" ---- */
 (function(){
   const mode = CONFIG.XMAS || "auto", now = new Date(), mo = now.getMonth()+1, d = now.getDate();
-  if(!(mode==="on" || (mode==="auto" && (mo===12 || (mo===1 && d<=2))))) return;
-  document.documentElement.classList.add("xmas");
+  // 生日版：每年 12/26～12/31 自動取代聖誕版；網址加 ?bday 可提前預覽
+  const bday = (mo===12 && d>=26) || new URLSearchParams(location.search).has("bday");
+  const xmas = !bday && (mode==="on" || (mode==="auto" && (mo===12 || (mo===1 && d<=2))));
+  if(!bday && !xmas) return;
+  document.documentElement.classList.add(bday ? "bday" : "xmas");
   // 聖誕期間：購物車圖示換成禮物盒
-  const hs = document.querySelector("#openCart svg"); if(hs) hs.innerHTML = GIFT_ICON;
+  const hs = document.querySelector("#openCart svg"); if(hs && xmas) hs.innerHTML = GIFT_ICON;
   // 首頁：聖誕老人雪橇（純裝飾；樣式在 CSS 的 .sleigh）
   const hd = document.querySelector("header.top");
-  if(hd && !hd.querySelector(".sleigh-lane")){ const ln = document.createElement("div"); ln.className = "sleigh-lane"; ln.setAttribute("aria-hidden","true"); ln.innerHTML = '<div class="sleigh"><svg viewBox="0 0 210 66" width="210" height="66" aria-hidden="true"><path d="M6 58h58q8 0 8-8" fill="none" stroke="#d9a441" stroke-width="2.6" stroke-linecap="round"/><path d="M20 58v-8M52 58v-8" stroke="#d9a441" stroke-width="2"/><circle cx="21" cy="33" r="9" fill="#2f6b4a"/><path d="M17 25l8 0" stroke="#d9a441" stroke-width="2"/><path d="M12 38h52l-5 13H18z" fill="var(--xred)"/><rect x="15" y="45" width="44" height="2" fill="#d9a441"/><path d="M64 38q9-2 9 7" fill="none" stroke="var(--xred)" stroke-width="3.2" stroke-linecap="round"/><circle cx="40" cy="31" r="9" fill="var(--xred)"/><circle cx="42" cy="22" r="5.2" fill="#f2c9a5"/><path d="M37 26q5 9 10 0z" fill="#fff"/><path d="M36.5 21q4-11 13-6l-2.5 6z" fill="var(--xred)"/><rect x="36.6" y="19.6" width="11.6" height="2.6" fill="#fff"/><circle cx="49.5" cy="14.6" r="2.4" fill="#fff"/><path d="M72 46H104M136 46H156" stroke="#6b4429" stroke-width="1.3" fill="none"/><g transform="translate(100 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g><g transform="translate(146 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><circle cx="36.6" cy="14.6" r="2" fill="var(--xred)"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g></svg></div>'; hd.appendChild(ln); }
+  if(xmas && hd && !hd.querySelector(".sleigh-lane")){ const ln = document.createElement("div"); ln.className = "sleigh-lane"; ln.setAttribute("aria-hidden","true"); ln.innerHTML = '<div class="sleigh"><svg viewBox="0 0 210 66" width="210" height="66" aria-hidden="true"><path d="M6 58h58q8 0 8-8" fill="none" stroke="#d9a441" stroke-width="2.6" stroke-linecap="round"/><path d="M20 58v-8M52 58v-8" stroke="#d9a441" stroke-width="2"/><circle cx="21" cy="33" r="9" fill="#2f6b4a"/><path d="M17 25l8 0" stroke="#d9a441" stroke-width="2"/><path d="M12 38h52l-5 13H18z" fill="var(--xred)"/><rect x="15" y="45" width="44" height="2" fill="#d9a441"/><path d="M64 38q9-2 9 7" fill="none" stroke="var(--xred)" stroke-width="3.2" stroke-linecap="round"/><circle cx="40" cy="31" r="9" fill="var(--xred)"/><circle cx="42" cy="22" r="5.2" fill="#f2c9a5"/><path d="M37 26q5 9 10 0z" fill="#fff"/><path d="M36.5 21q4-11 13-6l-2.5 6z" fill="var(--xred)"/><rect x="36.6" y="19.6" width="11.6" height="2.6" fill="#fff"/><circle cx="49.5" cy="14.6" r="2.4" fill="#fff"/><path d="M72 46H104M136 46H156" stroke="#6b4429" stroke-width="1.3" fill="none"/><g transform="translate(100 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g><g transform="translate(146 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><circle cx="36.6" cy="14.6" r="2" fill="var(--xred)"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g></svg></div>'; hd.appendChild(ln); }
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;      // 偏好減少動態的人不顯示飄雪
   let enabled = true; try{ enabled = localStorage.getItem("shop_snow")!=="off"; }catch(e){}
   const cv = document.createElement("canvas"); cv.className = "snow"; cv.setAttribute("aria-hidden","true");
   const btn = document.createElement("button"); btn.type = "button"; btn.className = "snowtoggle"; btn.title = "飄雪開關"; btn.setAttribute("aria-label","開關飄雪");
   btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5M3 10.5l3.6-.6.6 3.6M21 10.5l-3.6-.6-.6 3.6"/></svg>';
+  const HEART = "M12 21C5 15.5 2.5 12 2.5 8.3 2.5 5.4 4.8 3.5 7.3 3.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 2.5 0 4.8 1.9 4.8 4.8 0 3.7-2.5 7.2-9.5 12.7z";
+  const heart = bday ? new Path2D(HEART) : null;
+  if(bday){ btn.title = "愛心飄落開關"; btn.setAttribute("aria-label","開關愛心飄落"); btn.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="${HEART}"/></svg>`; }
   document.body.append(cv, btn);
   const ctx = cv.getContext("2d"); let W = 0, H = 0, flakes = [], raf = 0, last = 0;
   const mk = rand => ({x:Math.random()*W, y:rand ? Math.random()*H : -10, r:.9+Math.random()*1.8, v:20+Math.random()*34, s:Math.random()*6.28, w:.4+Math.random()*.8, a:.5+Math.random()*.35});
   function size(){
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n = Math.round(Math.min(64, Math.max(18, W/22)));
+    const n = Math.round(Math.min(64, Math.max(18, W/22)) * (bday ? .45 : 1));
     while(flakes.length < n) flakes.push(mk(true));
     flakes.length = n;
   }
@@ -2380,6 +2395,11 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
       f.y += f.v*dt*(.6+f.r/3); f.s += dt*f.w; f.x += Math.sin(f.s)*12*dt;
       if(f.y > H+10){ Object.assign(f, mk(false)); f.x = Math.random()*W; }
       ctx.globalAlpha = f.a;
+      if(bday){   // 紫、金兩色小愛心
+        const k = (7 + f.r*2.5)/24;
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(k, k); ctx.rotate(Math.sin(f.s)*.3); ctx.fillStyle = f.w > .8 ? "#c9a45c" : "#8a63d8"; ctx.fill(heart); ctx.restore();
+        continue;
+      }
       ctx.fillStyle = "rgba(120,100,190,.22)"; ctx.beginPath(); ctx.arc(f.x,f.y,f.r+1.1,0,6.283); ctx.fill();   // 淡紫外圈，白雪在淺色背景上才看得到
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,6.283); ctx.fill();
     }
