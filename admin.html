@@ -52,7 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
   </header>
@@ -96,7 +96,7 @@ async function load(name){
     const j=await api("adminList",{sheet:name!==undefined?name:sheet});
     sheet=j.sheet;orders=j.orders;sel=new Set();
     $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
-    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();
+    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();mergeBadge();
   }catch(e){toast(e.message)}}
 
 function visible(){
@@ -228,6 +228,15 @@ async function openMsgs(){
     $("#mb").innerHTML=threads.length?threads.map((t,i)=>`<div class="c" style="cursor:default;margin:8px 0;${t.pending?"border-left-color:var(--bad)":""}"><div class="r1"><b>${esc(t.name)}</b><span class="tag">${t.pending?"待回覆 "+t.pending:"已回覆"}</span></div><div class="m">${esc(t.email||t.key)}・最近訂單 ${esc(t.no)}</div>${t.msgs.map(m=>isCl(m)?`<div class="nt" style="background:#e6f4ea"><b style="color:var(--ok)">✓ 已結案</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span>${clNote(m)?`<pre>${esc(clNote(m))}</pre>`:""}</div>`:`<div class="nt" style="${m.from==="賣家"?"background:#efeaff":""}"><b>${esc(m.from)}</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span><pre>${esc(m.text)}</pre></div>`).join("")}<textarea id="rp${i}" rows="2" style="width:100%;margin-top:8px;padding:8px;font:inherit;border:1px solid var(--line)" placeholder="回覆內容（會寄信通知買家）"></textarea><div class="row" style="margin-top:6px"><button class="p" data-rp="${i}">送出回覆並通知</button>${t.pending?`<button data-dn="${i}">標記已處理</button>`:""}${t.msgs.length&&!isCl(t.msgs[t.msgs.length-1])?`<button data-cl="${i}">結案</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有留言</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#msgs").onclick=openMsgs;
+let merges=[];
+function mergeCount(n){$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
+async function mergeBadge(){try{mergeCount((await api("adminMergeList")).pending)}catch(e){}}
+async function openMerges(){
+  try{const j=await api("adminMergeList");merges=j.list;mergeCount(j.pending);$("#mt").textContent="合併出貨申請";
+    $("#mb").innerHTML=merges.length?merges.map((m,i)=>{const wait=m.status==="審核中";
+      return `<div class="c" style="cursor:default;margin:8px 0;${wait?"border-left-color:var(--warn)":""}"><div class="r1"><b>${esc(m.email)}</b><span class="tag">${esc(m.status)}</span></div><div class="m">${esc(m.time)}</div>${m.orders.map(o=>`<div>${esc(o.no)} ${esc(o.name||"（找不到訂單）")}<div class="m">${esc(o.pay||"")}・${esc(o.ship||"")}・預計到貨 ${esc(o.eta||"未填")}</div></div>`).join("")}${m.note?`<div class="nt">備註：${esc(m.note)}</div>`:""}${m.reason?`<div class="m">給買家的說明：${esc(m.reason)}</div>`:""}${wait?`<div class="row" style="margin-top:8px"><button class="p" data-mg="已合併" data-i="${i}">通過</button><button class="d" data-mg="無法合併" data-i="${i}">不通過</button></div>`:(m.status!=="已撤回"&&m.sent!==m.status?'<div class="nt">通知信可能未寄出，請到試算表確認</div>':"")}</div>`}).join(""):'<div class="empty">目前沒有合併申請</div>';
+    $("#modal").hidden=false}catch(e){toast(e.message)}}
+$("#merges").onclick=openMerges;
 // 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
 async function lockBtns(btn,fn){
   const bs=[...btn.parentNode.querySelectorAll("button")];
@@ -236,6 +245,10 @@ async function lockBtns(btn,fn){
   bs.forEach(x=>x.disabled=false)}
 $("#mb").onclick=async e=>{
   const d=e.target.dataset;
+  if(d.mg){const m=merges[+d.i];let reason="";
+    if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
+    if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
+    return lockBtns(e.target,async()=>{const j=await api("adminMergeSet",{row:m.row,nos:m.nos,status:d.mg,reason:reason});toast(j.mailed?"已更新並通知買家":"狀態已更新，但通知信沒寄出",6000);await openMerges()})}
   if(d.rp!==undefined){const t=threads[+d.rp],box=$("#rp"+d.rp),text=box.value.trim();
     if(!text)return toast("請輸入回覆內容");if(!confirm("送出回覆並寄信通知買家？"))return;
     return lockBtns(e.target,async()=>{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text,n:t.pending});box.value="";toast(j.mail,5000);await openMsgs()})}
