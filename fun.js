@@ -94,45 +94,85 @@
     };
   };
 
-  /* ---- 4. 首頁主視覺橫幅 ---- */
+  /* ---- 4. 開團彈跳視窗 ---- */
   const HERO = {
     group: "",   // 要指定主打的團就填團名（和試算表 group 欄一樣）；留空＝自動選最快截團的
-    image: ""    // 橫幅圖片網址或檔名（例如 "banner.jpg"）；留空＝用該團第一張商品圖
+    image: ""    // 視窗圖片網址或檔名（例如 "banner.jpg"）；留空＝用該團第一張商品圖
   };
   st.textContent += `
-.hero{grid-column:1/-1;display:flex;align-items:stretch;margin:0 0 16px;overflow:hidden;border:1px solid var(--line);background:var(--surface);border-radius:18px!important}
-.hero[hidden]{display:none}
-.hero img{width:40%;max-height:220px;object-fit:cover;flex:none}
-.hero-t{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;padding:16px}
-.hero-k{font-size:12px;font-weight:700;color:var(--accent)}
-.hero h2{margin:0;font-size:20px;line-height:1.35;word-break:break-word}
-.hero p{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.hero button{margin-top:6px;border:0;background:var(--accent);color:var(--accent-fg);padding:9px 20px;font-weight:700;border-radius:99px!important}`;
-  const hero = document.createElement("section");
-  hero.className = "hero"; hero.hidden = true; hero.setAttribute("aria-label", "主打開團");
-  const ov = document.getElementById("ov");
-  if (ov) ov.parentNode.insertBefore(hero, ov);
-  let heroKey = "", heroEnd = 0;
-  function drawHero() {
-    if (document.hidden) return;
+.pop{position:fixed;inset:0;z-index:50;display:flex;overflow:auto;padding:16px;background:rgba(36,26,61,.45)}
+.hero{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 40px rgba(36,26,61,.22)}
+.hero-img{position:relative;height:min(34vh,280px);background:var(--lilac-soft)}
+.hero-img img{position:absolute;top:18px;left:18px;width:calc(100% - 36px);height:calc(100% - 36px);object-fit:contain;filter:drop-shadow(0 4px 9px rgba(36,26,61,.2))}
+.hero-t{display:flex;flex-direction:column;align-items:center;padding:20px 24px 14px}
+.hero-k{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--accent)}
+.hero h2{margin:8px 0 0;font-family:var(--font-serif);font-size:28px;line-height:1.3;word-break:break-word}
+.hero p{margin:0;font-variant-numeric:tabular-nums}
+.hero .hero-d{margin-top:4px;font-size:13px;color:var(--muted)}
+.hero-c{display:flex;align-self:stretch;gap:8px;margin-top:16px!important}
+.hero-c[hidden]{display:none}
+.hero-c span{flex:1;padding:8px 4px 6px;font-size:11px;color:var(--muted);border:1px solid var(--line)}
+.hero-c b{display:block;font:700 28px/1.2 var(--font-display);color:var(--fg)}
+.hero button{position:relative;z-index:1;align-self:stretch;border:0;cursor:pointer}
+.hero .hero-go{margin-top:20px;background:var(--accent);color:var(--accent-fg);padding:13px;font-weight:700;letter-spacing:.12em}
+.hero .hero-skip{align-self:center;margin-top:6px;padding:8px 24px;background:none;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.hero button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main .grphead,.xmas main .grphead{border-image:none;border-top:0;border-bottom:1px solid var(--line);margin-top:32px;padding-top:0}`;
+  let timer = 0, lastFocus = null;
+  const seen = k => { try { return sessionStorage.getItem("shop_pop") === k; } catch (e) { return false; } };
+  function closePop() {
+    const pop = document.querySelector(".pop"); if (!pop) return;
+    clearInterval(timer); pop.remove();
+    document.documentElement.style.overflow = "";
+    document.removeEventListener("keydown", onKey);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function onKey(e) {
+    if (e.key === "Escape") closePop();
+    if (e.key !== "Tab") return;   // 焦點留在視窗內的兩顆按鈕
+    e.preventDefault();
+    const b = Array.from(document.querySelectorAll(".pop button"));
+    b[(b.indexOf(document.activeElement) + 1) % b.length].focus();
+  }
+  /* 回傳 true＝不用再試了 */
+  function showPop() {
     const open = products.filter(p => saleState(p) === "live" && !soldOut(p));
     let pick = HERO.group ? open.find(p => grpKey(p) === HERO.group) : null;
     if (!pick) pick = open.slice().sort((a, b) => (a.end || Infinity) - (b.end || Infinity))[0];
-    hero.hidden = !pick;
-    if (!pick) { heroKey = ""; return; }
-    const g = grpKey(pick);
+    if (!pick) return false;
+    const g = grpKey(pick), end = pick.end || 0, key = g + "|" + end;
+    if (seen(key)) return true;
+    if (document.hidden || document.getElementById("layer").firstChild) return false;   // 買家正在用別的視窗就先不打擾
+    try { sessionStorage.setItem("shop_pop", key); } catch (e) {}
     const img = HERO.image || open.filter(p => grpKey(p) === g).map(p => imgsOf(p)[0]).find(Boolean) || "";
-    const key = [g, img, pick.end].join("|");
-    if (key !== heroKey) {
-      heroKey = key; heroEnd = pick.end || 0;
-      hero.innerHTML = `${img ? `<img src="${esc(img)}" alt="" onerror="this.remove()">` : ""}<div class="hero-t"><span class="hero-k">現正開團</span><h2>${esc(g)}</h2><p></p><button type="button">立即看看</button></div>`;
-      hero.querySelector("button").onclick = () => {
-        activeGrp = g; activeCat = "全部"; activeSt = "全部"; renderChips(); renderGrid();
-        document.getElementById("grid").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
-      };
-    }
-    hero.querySelector("p").textContent = heroEnd ? `${when(heroEnd)} 截團・剩 ${countdown(heroEnd)}` : "開團中";
+    const pop = document.createElement("div");
+    pop.className = "pop";
+    pop.innerHTML = `<section class="hero" role="dialog" aria-modal="true" aria-label="${esc(g)} 開團中">${img ? `<div class="hero-img"><img src="${esc(img)}" alt="" onerror="this.parentNode.remove()"></div>` : ""}<div class="hero-t"><span class="hero-k">現正開團</span><h2>${esc(g)}</h2><p class="hero-d">${end ? `${when(end)} 截團` : "開團中"}</p><p class="hero-c" hidden></p><button type="button" class="hero-go">點擊進入</button><button type="button" class="hero-skip">跳過</button></div></section>`;
+    lastFocus = document.activeElement;
+    document.body.appendChild(pop);
+    document.documentElement.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    pop.onclick = e => { if (e.target === pop || e.target.closest(".hero-skip")) closePop(); };
+    pop.querySelector(".hero-go").onclick = () => {
+      closePop();
+      activeGrp = g; activeCat = "全部"; activeSt = "全部"; renderChips(); renderGrid();
+      document.getElementById("grid").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+    };
+    const tick = () => {
+      if (!end) return;
+      const left = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(left / 86400);
+      if (!left) return closePop();
+      const parts = [[d, "天"], [Math.floor(left / 3600) % 24, "時"], [Math.floor(left / 60) % 60, "分"], [left % 60, "秒"]];
+      const c = pop.querySelector(".hero-c");
+      c.hidden = false;
+      c.innerHTML = (d ? parts : parts.slice(1)).map(x => `<span><b>${String(x[0]).padStart(2, "0")}</b>${x[1]}</span>`).join("");
+    };
+    tick(); timer = setInterval(tick, 1000);
+    pop.querySelector(".hero-go").focus();
+    return true;
   }
-  drawHero();
-  setInterval(drawHero, 1000);
+  if (!showPop()) {   // 商品還在載入時，每秒再試，最多 20 秒
+    let tries = 0;
+    const wait = setInterval(() => { if (showPop() || ++tries >= 20) clearInterval(wait); }, 1000);
+  }
 })();
