@@ -103,7 +103,8 @@
 .pop{position:fixed;inset:0;z-index:50;display:flex;overflow:auto;padding:16px;background:rgba(36,26,61,.45)}
 .hero{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 40px rgba(36,26,61,.22)}
 .hero-img{position:relative;height:min(34vh,280px);background:var(--lilac-soft)}
-.hero-img img{position:absolute;top:18px;left:18px;width:calc(100% - 36px);height:calc(100% - 36px);object-fit:contain;filter:drop-shadow(0 4px 9px rgba(36,26,61,.2))}
+.hero-img{overflow:hidden}
+.hero-img img{position:absolute;top:24px;left:30%;width:40%;height:calc(100% - 48px);object-fit:cover;filter:drop-shadow(0 6px 9px rgba(36,26,61,.3));transform:translateX(var(--x,0)) scale(var(--s,1))}
 .hero-t{display:flex;flex-direction:column;align-items:center;padding:20px 24px 14px}
 .hero-k{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--accent)}
 .hero h2{margin:8px 0 0;font-family:var(--font-serif);font-size:28px;line-height:1.3;word-break:break-word}
@@ -120,6 +121,8 @@
 @media (prefers-reduced-motion:no-preference){
   .pop{animation:popfade .25s ease-out both}
   .hero{animation:poprise .45s cubic-bezier(.2,.8,.3,1.15) .05s both}
+  .hero-img img{animation:popin .5s ease-out var(--d,0s) both}
+  @keyframes popin{from{opacity:0;transform:translateX(var(--x,0)) scale(calc(var(--s,1) * .88))}}
   @keyframes popfade{from{opacity:0}}
   @keyframes poprise{from{opacity:0;transform:translateY(28px) scale(.94)}}
 }
@@ -150,10 +153,16 @@ main .grphead,.xmas main .grphead{border-image:none;border-top:0;border-bottom:1
     if (seen(key)) return true;
     if (document.hidden || document.getElementById("layer").firstChild) return false;   // 買家正在用別的視窗就先不打擾
     try { sessionStorage.setItem("shop_pop", key); } catch (e) {}
-    const img = HERO.image || open.filter(p => grpKey(p) === g).map(p => imgsOf(p)[0]).find(Boolean) || "";
+    const own = products.filter(p => grpKey(p) === g).map(imgsOf);
+    // 先每個品項各取第一張，不夠 5 張再補同品項的其他圖
+    const imgs = HERO.image ? [HERO.image] : [...new Set(own.map(a => a[0]).concat(...own.map(a => a.slice(1))).filter(Boolean))].slice(0, 5);
+    if (imgs.length && imgs.length % 2 === 0) imgs.pop();   // 保持奇數張，左右才會成對
+    // 每張的左右位移和大小：第一張在中間最大、最上層，往兩邊逐漸縮小
+    const FAN = [["0", 1], ["-50%", .8], ["50%", .8], ["-86%", .62], ["86%", .62]];
+    const stack = imgs.map((u, i) => `<img src="${esc(u)}" alt="" style="--x:${FAN[i][0]};--s:${FAN[i][1]};--d:${.2 + i * .08}s;z-index:${5 - i}" onerror="this.remove()">`).join("");
     const pop = document.createElement("div");
     pop.className = "pop";
-    pop.innerHTML = `<section class="hero" role="dialog" aria-modal="true" aria-label="${esc(g)} 開團中">${img ? `<div class="hero-img"><img src="${esc(img)}" alt="" onerror="this.parentNode.remove()"></div>` : ""}<div class="hero-t"><span class="hero-k">現正開團</span><h2>${esc(g)}</h2><p class="hero-d">${end ? `${when(end)} 截團` : "開團中"}</p><p class="hero-c" hidden></p><button type="button" class="hero-go">點擊進入</button><button type="button" class="hero-skip">跳過</button></div></section>`;
+    pop.innerHTML = `<section class="hero" role="dialog" aria-modal="true" aria-label="${esc(g)} 開團中">${stack ? `<div class="hero-img">${stack}</div>` : ""}<div class="hero-t"><span class="hero-k">現正開團</span><h2>${esc(g)}</h2><p class="hero-d">${end ? `${when(end)} 截團` : "開團中"}</p><p class="hero-c" hidden></p><button type="button" class="hero-go">點擊進入</button><button type="button" class="hero-skip">跳過</button></div></section>`;
     lastFocus = document.activeElement;
     document.body.appendChild(pop);
     document.documentElement.style.overflow = "hidden";
