@@ -935,6 +935,9 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 @media (min-width:900px){ .grid,.grid.few{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none} }
 @media (min-width:1200px){ .grid,.grid.few{grid-template-columns:repeat(4,minmax(0,1fr))} }
 @media (min-width:1500px){ .grid,.grid.few{grid-template-columns:repeat(5,minmax(0,1fr))} }
+/* 款式選單和價格固定在卡片底部，同一列才會對齊 */
+.cbot{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+.add:disabled{border:1px solid transparent}  /* 和「加入」按鈕同高 */
 </style>
 </head>
 <body>
@@ -1458,14 +1461,15 @@ function renderGrid(){
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
       ${descHtml(p.description, sameShip)}
-      ${sel}
+      <div class="cbot">
       ${limLine}
       ${grp ? "" : payLine(p)}
       ${stockLine}
-      ${wl}
       ${whenLine}
       ${bonusLine(p)}
-      <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入"}</button></div></div>
+      ${wl}
+      ${sel}
+      <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入"}</button></div></div></div>
     </article>`;
   }).join("");
   document.querySelectorAll("select.opt").forEach(x=>{
