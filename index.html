@@ -911,6 +911,13 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 .lb-n{position:absolute;z-index:2;top:max(22px,calc(env(safe-area-inset-top,0px) + 12px));left:max(16px,env(safe-area-inset-left,0px));font-size:14px;font-variant-numeric:tabular-nums;opacity:.9}
 @media (hover:none){.lb-a{display:none}}
 @media (prefers-reduced-motion:no-preference){#lb{animation:lbin .18s ease-out}@keyframes lbin{from{opacity:0}to{opacity:1}}}
+
+/* ---- 商品搜尋、回到頂端 ---- */
+.searchbox{margin-top:14px}
+.searchbox input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:11px 14px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
+.totop{position:fixed;z-index:8;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--accent);cursor:pointer}
+.totop[hidden]{display:none}
+body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -927,6 +934,7 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
     <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
   </section>
+  <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
   <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
@@ -937,6 +945,7 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 </main>
 
 <div id="layer"></div>
+<button type="button" class="totop" id="toTop" aria-label="回到頂端" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -995,7 +1004,7 @@ const $ = s => document.querySelector(s);
 const fmt = n => CONFIG.CURRENCY + Number(n).toLocaleString("zh-TW");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let products = [], cart = {}, activeCat = "全部", activeSt = "全部", activeGrp = "", lastStates = "";
+let products = [], cart = {}, activeCat = "全部", activeSt = "全部", activeGrp = "", lastStates = "", searchKw = "";
 
 /* ---- storage（容錯） ---- */
 /* ---- 記住買家姓名與信箱（只存在這個瀏覽器，結帳時自動帶入） ---- */
@@ -1337,21 +1346,26 @@ function renderOverview(){
 function renderGrid(){
   renderStatus(); renderOverview(); renderCloseRemind();
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
-  const list = products.filter(p=>(activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
+  const kw = searchKw.trim().toLowerCase();
+  const grp = kw ? "" : activeGrp;   // 搜尋時跨所有團找，不受分類／狀態／團的篩選限制
+  const hit = p => [p.name, p.group, p.category, ...(p.options||[]).map(o=>o.name)].join(" ").toLowerCase().includes(kw);
+  ["#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
+  $("#empty").textContent = kw ? "找不到符合的商品，換個關鍵字試試。" : "目前沒有符合的商品。";
+  const list = products.filter(p=> kw ? hit(p) : (activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
   $("#grid").classList.toggle("few", list.length<=2);
   const gh = $("#grpHead");
   // 選了某一個團時：匯款方式、截止時間寫在團標題一次就好，卡片上不再重複
-  const gl = activeGrp ? products.filter(p=>grpKey(p)===activeGrp) : [];
+  const gl = grp ? products.filter(p=>grpKey(p)===grp) : [];
   const gLive = gl.filter(p=>stOf(p)==="開團中");
   const gEnds = [...new Set(gLive.filter(p=>p.end).map(p=>p.end))].sort((a,b)=>a-b);
-  const sharedEnd = !!activeGrp && gLive.length>0 && gLive.every(p=>p.end) && gEnds.length===1;
+  const sharedEnd = !!grp && gLive.length>0 && gLive.every(p=>p.end) && gEnds.length===1;
   if(gh){
-    if(activeGrp){
+    if(grp){
       const ends = gEnds;
       const tail = ends.length ? `<span class="dl">${ends.length===1 ? "截止" : "最早截止"} ${when(ends[0])}</span>` : (gl.length && gl.every(p=>stOf(p)==="已截止") ? `<span class="dl">已截止</span>` : "");
-      gh.innerHTML = `<h2>${esc(activeGrp)}</h2><p>共 ${gl.length} 個品項${tail}</p>` + (gl.length ? `<p class="paynote"><b>匯款方式</b>${payText(gl[0])}</p>` : "");
+      gh.innerHTML = `<h2>${esc(grp)}</h2><p>共 ${gl.length} 個品項${tail}</p>` + (gl.length ? `<p class="paynote"><b>匯款方式</b>${payText(gl[0])}</p>` : "");
       gh.hidden = false;
     } else gh.hidden = true;
   }
@@ -1375,7 +1389,7 @@ function renderGrid(){
       ${descHtml(p.description)}
       ${sel}
       ${limLine}
-      ${activeGrp ? "" : payLine(p)}
+      ${grp ? "" : payLine(p)}
       ${stockLine}
       ${wl}
       ${whenLine}
@@ -2379,7 +2393,21 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   size(); apply();
 })();
 </script>
-  <script src="msgbox.js"></script>
+  <script>
+/* ---- 商品搜尋、回到頂端 ---- */
+(function(){
+  const input = document.getElementById("search"), top = document.getElementById("toTop");
+  const apply = () => { searchKw = input.value; renderGrid(); };
+  input.addEventListener("input", e => { if(!e.isComposing) apply(); });   // 注音／拼音選字中先不搜尋
+  input.addEventListener("compositionend", apply);
+  // 按了「去看看」之類跳到某一團的按鈕，就先清掉搜尋
+  document.addEventListener("click", e => { if(searchKw && e.target.closest("[data-grp],[data-go]")){ input.value = ""; apply(); } }, true);
+  const onScroll = () => { top.hidden = window.scrollY < 600; };
+  addEventListener("scroll", onScroll, {passive:true}); onScroll();
+  top.onclick = () => scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+})();
+</script>
+<script src="msgbox.js"></script>
 <script src="fun.js"></script>
 </body>
 </html>
