@@ -1310,8 +1310,10 @@ function renderStatus(){
 /* ---- 團的出貨進度 ---- */
 const stageIdx = p => CONFIG.STAGES.indexOf(String(p.progress||""));
 // 商品說明：每一行「標題：內容」拆成左右兩欄（例如 內含／預購特典／特別說明），比一整段長句好讀；沒有冒號的行照原樣顯示
-function descHtml(d){
-  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const SHIP_RE = /^(?:官方預計出貨(?:時間)?|預計出貨(?:時間)?)\s*[：:]\s*(.+)$/;
+const shipOf = p => String(p.description||"").split(/\r?\n/).map(l=>(l.trim().match(SHIP_RE)||[])[1]||"").filter(Boolean).join("、");
+function descHtml(d, noShip){
+  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !(noShip && SHIP_RE.test(x)));
   if(!lines.length) return "";
   return `<div class="desc-list">${lines.map(l=>{
     const m = l.match(/^([^：:]{1,8})[：:]\s*(.+)$/);
@@ -1346,6 +1348,17 @@ const itemsTotal = items => items.reduce((s,x)=>s+x.p.price*x.q,0);
 function payText(p){
   const b = balOf(p);
   return b>0 ? `先扣尾款 ${fmt(b)}（到貨時在賣貨便另收）` : "先付全額，運回後再補國際運費";
+}
+// 團標題下方：通路／站子、付款方式、官方預計出貨
+// 通路和出貨時間讀商品說明裡的「通路：」「站子：」「預計出貨：」；沒寫通路就用商品分類
+function grpInfo(items){
+  const uniq = a => [...new Set(a.map(x=>String(x||"").trim()).filter(Boolean))];
+  const pick = re => uniq(items.flatMap(p=>String(p.description||"").split(/\r?\n/).map(l=>(l.trim().match(re)||[])[1])));
+  let shop = pick(/^(?:通路\/站子|通路|站子)\s*[：:]\s*(.+)$/);
+  if(!shop.length) shop = uniq(items.map(p=>p.category));
+  const ship = pick(/^(?:官方預計出貨(?:時間)?|預計出貨(?:時間)?)\s*[：:]\s*(.+)$/);
+  const row = (k,v) => v ? `<p class="paynote"><b>${k}</b>${esc(v)}</p>` : "";
+  return row("通路／站子", shop.join("、")) + row("付款方式", `匯款（${payText(items[0])}）`) + row("官方預計出貨", ship.join("、"));
 }
 function payLine(p){ return `<p class="paytag">匯款：${payText(p)}</p>`; }
 function renderOverview(){
@@ -1397,11 +1410,13 @@ function renderGrid(){
     if(grp){
       const ends = gEnds;
       const tail = ends.length ? `<span class="dl">${ends.length===1 ? "截止" : "最早截止"} ${when(ends[0])}</span>` : (gl.length && gl.every(p=>stOf(p)==="已截止") ? `<span class="dl">已截止</span>` : "");
-      gh.innerHTML = `<h2>${esc(grp)}</h2><p>共 ${gl.length} 個品項${tail}</p>` + (gl.length ? `<p class="paynote"><b>匯款方式</b>${payText(gl[0])}</p>` : "");
+      gh.innerHTML = `<h2>${esc(grp)}</h2><p>共 ${gl.length} 個品項${tail}</p>` + (gl.length ? grpInfo(gl) : "");
       gh.hidden = false;
     } else gh.hidden = true;
   }
   const keep = {}; document.querySelectorAll("select.opt").forEach(x=>{ keep[x.dataset.id]=x.value; });
+  // 全團出貨時間相同、團標題已寫過，卡片就不重複；時間不同或搜尋時仍寫在卡片上
+  const sameShip = !!grp && gl.length>0 && !!shipOf(gl[0]) && gl.every(p=>shipOf(p)===shipOf(gl[0]));
   $("#grid").innerHTML = list.map(p=>{
     const out = soldOut(p), st = saleState(p), off = out || st!=="live";
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
@@ -1418,7 +1433,7 @@ function renderGrid(){
       <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag?`<span class="tag">${esc(p.tag)}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(p.category)}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
-      ${descHtml(p.description)}
+      ${descHtml(p.description, sameShip)}
       ${sel}
       ${limLine}
       ${grp ? "" : payLine(p)}
@@ -1775,9 +1790,20 @@ const CONFIG_FAQ = [
   {q:"訂單編號不見了，怎麼查訂單？", a:`到右上角「查詢訂單」，用訂單編號加信箱查詢；如果沒有編號，也可以用訂購人姓名加信箱查詢。\n同一個瀏覽器下過的訂單，也會自動出現在查詢頁。`},
   {q:"收到的商品有瑕疵或寄錯怎麼辦？", a:`收到商品請全程錄影開箱（含外包裝與出貨標籤）。\n發現瑕疵、缺件或寄錯，請在收到後 7 天內，附上開箱影片和照片聯絡我。沒有開箱影片或超過 7 天，恐無法協助處理。`}
 ];
+const CONFIG_TERMS = [
+  {q:"關於商品", a:"・在商品未發貨之前都有權利更改發送時間\n・韓站商品等待時間 1-6 個月都皆屬正常（商品打樣/物流問題/設計問題），都必須考慮進去\n・【預計】僅表示暫定而已，並非是【確切】發貨時間，有任何消息都會及時更新，可以利用訂單查詢\n・若遇到站姐或推主跑路，代購不負任何法律責任及退款。會幫忙追討款項"},
+  {q:"關於付款", a:"・僅提供匯款，若要使用無卡請私訊或是利用訂單留言告知\n・不提供刷卡及貨到付款服務\n・所有開團中商品基本上皆需二補（二補意旨第一次付款不包含國際&國內運費，等待商品抵達台灣後將進行二次補款作業）"},
+  {q:"關於二補", a:"・在商品未抵達皆無法得知實際重量跟補款金額，無法回答二補大約多少費用\n・使用 7-11 賣貨便平台下單二補，除體積過大需用宅配（運費另計）"},
+  {q:"關於退換貨", a:"・為保障你我雙方權益，麻煩收到商品時務必開箱錄影存證，如有商品短缺或毀損，需附上開箱影片才能幫忙處理後續問題\n・若遇不可抗拒的因素而造成商品受損（例如官方 DVD 或 CD 因大量生產製造），難免會遇到某些片子不能觀看，皆屬正常現象\n・若遇不可抗拒的因素而造成商品瑕疵（官方周邊、韓站商品、品牌倉品）會幫忙反映，但不表示就能更換商品，因最終決定權不在我"},
+  {q:"關於逾時未二補", a:"收到補款下單通知後請於 14 天內進行下單。\n若未在補款期限內完成下單補款作業：\n① 逾時商品按天計算，從商品到貨日開始【每日 10 元】倉儲費用\n② 逾時商品存倉超過 30 天（從到貨日開始計算），視同放棄商品並且不退款，不另行通知\n若有特殊情況如出國或者特別因素，請主動告知討論，若是超過時間才告知一樣會收取保管費用"},
+  {q:"合併訂單", a:"到貨日期若相隔 2 個月內皆可合併出貨，到「查詢訂單」申請合併出貨即可。"}
+];
 function renderNotice(){
   openSheet(`<div class="sheet-h"><h3>常見問題</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:14px;padding-top:16px">
+      <h4 class="faq-h">商品須知</h4>
+      <div>${CONFIG_TERMS.map(f=>`<details class="faq"><summary>${esc(f.q)}</summary><p class="a">${esc(f.a)}</p></details>`).join("")}</div>
+      <h4 class="faq-h">常見問題</h4>
       <div>${CONFIG_FAQ.map(f=>`<details class="faq"><summary>${esc(f.q)}</summary><p class="a">${esc(f.a)}</p></details>`).join("")}</div>
       <p class="hint" style="margin:0">還有疑問，歡迎直接聯絡我。</p>
     </div>
