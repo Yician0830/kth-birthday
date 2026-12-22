@@ -93,4 +93,46 @@
       b.disabled = false;
     };
   };
+
+  /* ---- 4. 首頁主視覺橫幅 ---- */
+  const HERO = {
+    group: "",   // 要指定主打的團就填團名（和試算表 group 欄一樣）；留空＝自動選最快截團的
+    image: ""    // 橫幅圖片網址或檔名（例如 "banner.jpg"）；留空＝用該團第一張商品圖
+  };
+  st.textContent += `
+.hero{grid-column:1/-1;display:flex;align-items:stretch;margin:0 0 16px;overflow:hidden;border:1px solid var(--line);background:var(--surface);border-radius:18px!important}
+.hero[hidden]{display:none}
+.hero img{width:40%;max-height:220px;object-fit:cover;flex:none}
+.hero-t{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;padding:16px}
+.hero-k{font-size:12px;font-weight:700;color:var(--accent)}
+.hero h2{margin:0;font-size:20px;line-height:1.35;word-break:break-word}
+.hero p{margin:0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hero button{margin-top:6px;border:0;background:var(--accent);color:var(--accent-fg);padding:9px 20px;font-weight:700;border-radius:99px!important}`;
+  const hero = document.createElement("section");
+  hero.className = "hero"; hero.hidden = true; hero.setAttribute("aria-label", "主打開團");
+  const ov = document.getElementById("ov");
+  if (ov) ov.parentNode.insertBefore(hero, ov);
+  let heroKey = "", heroEnd = 0;
+  function drawHero() {
+    if (document.hidden) return;
+    const open = products.filter(p => saleState(p) === "live" && !soldOut(p));
+    let pick = HERO.group ? open.find(p => grpKey(p) === HERO.group) : null;
+    if (!pick) pick = open.slice().sort((a, b) => (a.end || Infinity) - (b.end || Infinity))[0];
+    hero.hidden = !pick;
+    if (!pick) { heroKey = ""; return; }
+    const g = grpKey(pick);
+    const img = HERO.image || open.filter(p => grpKey(p) === g).map(p => imgsOf(p)[0]).find(Boolean) || "";
+    const key = [g, img, pick.end].join("|");
+    if (key !== heroKey) {
+      heroKey = key; heroEnd = pick.end || 0;
+      hero.innerHTML = `${img ? `<img src="${esc(img)}" alt="" onerror="this.remove()">` : ""}<div class="hero-t"><span class="hero-k">現正開團</span><h2>${esc(g)}</h2><p></p><button type="button">立即看看</button></div>`;
+      hero.querySelector("button").onclick = () => {
+        activeGrp = g; activeCat = "全部"; activeSt = "全部"; renderChips(); renderGrid();
+        document.getElementById("grid").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+      };
+    }
+    hero.querySelector("p").textContent = heroEnd ? `${when(heroEnd)} 截團・剩 ${countdown(heroEnd)}` : "開團中";
+  }
+  drawHero();
+  setInterval(drawHero, 1000);
 })();
