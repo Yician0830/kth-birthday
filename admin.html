@@ -98,19 +98,32 @@ function loading(on){
   clearInterval(busyTimer);const t0=Date.now(),e=$("#busy");
   const show=()=>e.textContent=`更新中…已等 ${Math.round((Date.now()-t0)/1000)} 秒`;
   e.textContent="";if(on){show();busyTimer=setInterval(show,1000)}}
+const ALL="*";
+let sheets=[],msgAll=[],mergeAll=[];
+const label=n=>n.replace(/^訂單-?/,"")||"（舊訂單）";
+const tagSheet=j=>j.orders.map(o=>Object.assign(o,{sh:j.sheet}));
+async function fetchOrders(want){
+  if(want!==ALL&&want!==""){const j=await api("adminList",{sheet:want});return{sheets:j.sheets,sheet:j.sheet,orders:tagSheet(j)}}
+  // 已經知道有哪些團就同時讀；第一次先讀一團拿到清單
+  const first=sheets.length?null:await api("adminList",{sheet:""});
+  const names=first?first.sheets:sheets;
+  const res=await Promise.all(names.map(n=>first&&n===first.sheet?first:api("adminList",{sheet:n})));
+  const now=res[0]?res[0].sheets:names;
+  const extraRes=await Promise.all(now.filter(n=>!names.includes(n)).map(n=>api("adminList",{sheet:n})));
+  return{sheets:now,sheet:ALL,orders:[].concat(...res.concat(extraRes).map(tagSheet))}}
 async function load(name){
-  const want=name!==undefined?name:sheet,my=++seq,first=$("#app").hidden;
+  const first=$("#app").hidden,want=first?ALL:(name!==undefined?name:sheet),my=++seq;
   if(!first){
-    if(want!==sheet){sheet=want;sel=new Set();orders=cache[want]||[];render();
+    if(want!==sheet){sheet=want;sel=new Set();orders=cache[want]||[];$("#sheet").value=want;render();
       if(!cache[want])$("#list").innerHTML='<div class="empty">讀取中…</div>'}
     loading(true)}
   try{
-    const j=await api("adminList",{sheet:want});
+    const j=await fetchOrders(want);
     if(my!==seq)return;   // 已經切到別的團，舊的回應不用了
     try{localStorage.setItem("adm",pw)}catch(e){}
-    sheet=j.sheet;orders=j.orders;cache[sheet]=orders;
+    sheets=j.sheets;sheet=j.sheet;orders=j.orders;cache[sheet]=orders;
     sel=new Set([...sel].filter(n=>orders.some(o=>o.no===n)));
-    $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
+    $("#sheet").innerHTML=[ALL].concat(sheets).map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${n===ALL?"所有訂單":esc(label(n))}</option>`).join("");
     $("#login").style.display="none";$("#app").hidden=false;loading(false);render();
     if(first){msgBadge();mergeBadge()}
     loadExtra();
@@ -131,12 +144,12 @@ function render(){
   $("#list").innerHTML=v.length?v.map(o=>{const k=cat(o);
     return `<div class="c k-${k}${sel.has(o.no)?" on":""}" data-no="${esc(o.no)}">
       <div class="r1"><b>${esc(o.no)}</b><span><span class="tag">${esc(o.pay||"未付款")}</span> <span class="tag s">${esc(o.ship||"未出貨")}</span></span></div>
-      <div class="m">${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
+      <div class="m">${sheet===ALL?"【"+esc(label(o.sh))+"】":""}${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
       <pre>${esc(o.detail)}</pre>
       <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
       ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${extraLine(o.no)}${o.abn?`<div class="nt" style="background:#fde8e8">${esc(o.abn)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
     :'<div class="empty">沒有符合的訂單</div>';
-  bar()}
+  renderTodo();bar()}
 
 function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none";$("#rfd").style.display=sel.size===1?"":"none"}
 
@@ -158,22 +171,27 @@ function picked(nos){
   const lines=nos.slice(0,12).map(n=>{const o=orders.find(x=>x.no===n);return n+(o?" "+o.name:"")+(shown.has(n)?"":"（畫面上看不到）")});
   if(nos.length>12)lines.push(`…還有 ${nos.length-12} 筆`);
   return (hidden?`⚠️ 其中 ${hidden} 筆被篩選或搜尋隱藏\n`:"")+lines.join("\n")}
+function bySheet(nos){const m=new Map();nos.forEach(n=>{const o=orders.find(x=>x.no===n);if(!o)return;m.has(o.sh)||m.set(o.sh,[]);m.get(o.sh).push(n)});return m}
 async function run(key,force){
   if(busy||!sel.size)return;
-  const [a,x,t]=ACTS[key],nos=[...sel],extra=Object.assign({sheet:sheet,nos:nos},x);
+  const [a,x,t]=ACTS[key],nos=[...sel],extra=Object.assign({},x),groups=bySheet(nos);
   if(!force&&!confirm(`${t}\n共 ${nos.length} 筆\n\n${picked(nos)}`))return;
   if(key==="ordered"&&!force){const b=prompt("這一批的名稱（會顯示給買家）","第1批");if(b===null)return;extra.batch=b}
   if(key==="abandon"){const r=prompt("棄單原因（可留空）","到貨後未下單／未取貨");if(r===null)return;extra.reason=r}
   if(force){extra.force=true}
   busy=true;document.querySelectorAll("#bar button").forEach(b=>b.disabled=true);
   try{
-    const j=await api(a,extra);let m=`完成 ${j.n||0} 筆`;
+    const j={n:0,skip:0,msgs:[],failed:[],short:false};
+    for(const [sh,list] of groups){
+      const r=await api(a,Object.assign({sheet:sh,nos:list},extra));
+      j.n+=r.n||0;j.skip+=r.skip||0;j.short=j.short||!!r.short;j.msgs.push(...(r.msgs||[]));j.failed.push(...(r.failed||[]))}
+    let m=`完成 ${j.n} 筆`;
     if(j.skip)m+=`，略過 ${j.skip} 筆（不符條件或已處理過）`;
     if(j.msgs&&j.msgs.length)m+="\n"+j.msgs.join("\n");
     if(j.failed&&j.failed.length)m+="\n寄送失敗："+j.failed.join("、");
     if(j.short&&confirm(j.msgs.join("\n")+"\n\n仍要復原嗎？（會超賣，需要你自己補貨）")){busy=false;return run("restore",true)}
     toast(m,6000);sel=new Set();await load(sheet);
-  }catch(e){toast("失敗："+e.message)}
+  }catch(e){toast("失敗："+e.message,6000);await load(sheet)}
   busy=false;document.querySelectorAll("#bar button").forEach(b=>b.disabled=false)}
 
 $("#go").onclick=()=>{pw=$("#pw").value;load("")};
@@ -193,7 +211,7 @@ $("#moreBtn").onclick=()=>{$("#moreRow").hidden=!$("#moreRow").hidden};
 $("#note").onclick=async()=>{
   const o=orders.find(x=>x.no===[...sel][0]);const t=prompt("賣家備註（買家查詢訂單時會看到，留空＝清除）",o?o.note:"");
   if(t===null)return;
-  try{await api("adminNote",{sheet:sheet,nos:[o.no],note:t});toast("已更新備註");await load(sheet)}catch(e){toast("失敗："+e.message)}};
+  try{await api("adminNote",{sheet:o.sh,nos:[o.no],note:t});toast("已更新備註");await load(sheet)}catch(e){toast("失敗："+e.message)}};
 const TOOLS=[
 ["通知買家",[["arrival","寄到貨通知"],["early","寄提早下單通知（尚未到貨）"],["issue","寄帳款問題通知"],["remind","立即寄付款期限提醒"],["stockNotify","寄補貨通知給候補買家"]]],
 ["補寄",[["resendConfirm","補寄訂單確認信"],["resendOverdue","補寄逾期取消通知"]]],
@@ -241,12 +259,23 @@ let extra=[],todoN={msg:0,merge:0};
 function extraLine(no){const x=extra.find(e=>e.no===no);if(!x)return"";
   return (x.track?`<div class="pc">寄件編號 ${esc(x.track)}</div>`:"")+(x.refund?`<div class="pc">${esc(x.refund)} NT$${x.amt}</div>`:"")}
 const TODO=[["check","待對帳",x=>x.check],["msg","待回覆留言"],["merge","合併申請"],["mail","確認信未寄",x=>x.mail],["refund","待退款",x=>x.refund==="待退款"||x.memo]];
-function renderTodo(){$("#todo").innerHTML="所有團待辦："+TODO.map(([k,l,f])=>{const n=f?extra.filter(f).length:todoN[k];
-  return `<button data-td="${k}"${n?' style="border-color:var(--warn);color:var(--warn)"':""}>${l} ${n}</button>`}).join("")}
+const mine=()=>new Set(orders.map(o=>o.no));
+function todoList(f){const m=mine();return extra.filter(x=>f(x)&&(sheet===ALL||m.has(x.no)))}
+function todoCount(k,f){
+  if(f)return todoList(f).length;
+  if(sheet===ALL)return todoN[k];
+  const m=mine();
+  if(k==="merge")return mergeAll.filter(x=>x.status==="審核中"&&x.orders.some(o=>m.has(o.no))).length;
+  const wait=msgAll.filter(t=>t.pending),here=wait.filter(t=>m.has(t.no));
+  return wait.reduce((a,t)=>a+Number(t.pending),0)===todoN.msg?here.reduce((a,t)=>a+Number(t.pending),0):here.length}
+function renderTodo(){
+  const all=sheet===ALL,items=TODO.map(([k,l,f])=>[k,l,todoCount(k,f)]).filter(x=>all||x[2]);
+  $("#todo").style.display=items.length?"":"none";
+  $("#todo").innerHTML=(all?"所有團待辦：":"本團待辦：")+items.map(([k,l,n])=>`<button data-td="${k}"${n?' style="border-color:var(--warn);color:var(--warn)"':""}>${l} ${n}</button>`).join("")}
 async function loadExtra(){try{extra=(await api("adminExtraList")).list;renderTodo();render()}catch(e){toast("待辦讀取失敗："+e.message)}}
 $("#todo").onclick=e=>{const k=e.target.dataset.td;if(!k)return;
   if(k==="msg")return openMsgs();if(k==="merge")return openMerges();
-  const list=extra.filter(TODO.find(t=>t[0]===k)[2]);
+  const list=todoList(TODO.find(t=>t[0]===k)[2]);
   $("#mt").textContent=e.target.textContent;
   $("#mb").innerHTML=list.length?list.map(x=>`<button style="display:block;width:100%;margin:6px 0;text-align:left" data-go="${esc(x.no)}" data-sh="${esc(x.sheet)}">${esc(x.no)}　${esc(x.name)}　<span class="m">${esc(x.sheet)}${x.memo?"・備註提醒多收款":""}</span></button>`).join(""):'<div class="empty">目前沒有</div>';
   $("#modal").hidden=false};
@@ -262,17 +291,17 @@ const CLRE=/^\s*(?:【結案】|\[結案\]|\/結案)\s*/;
 const isCl=m=>m.from==="賣家"&&CLRE.test(String(m.text||""));
 const clNote=m=>String(m.text||"").replace(CLRE,"").trim();
 function badge(n){todoN.msg=n||0;renderTodo();$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
-async function msgBadge(){try{badge((await api("adminMsgList")).pending)}catch(e){}}
+async function msgBadge(){try{const j=await api("adminMsgList");msgAll=j.threads;badge(j.pending)}catch(e){}}
 async function openMsgs(){
-  try{const j=await api("adminMsgList");threads=j.threads.slice().sort((a,b)=>(b.pending?1:0)-(a.pending?1:0));badge(j.pending);$("#mt").textContent="留言";
+  try{const j=await api("adminMsgList");msgAll=j.threads;threads=j.threads.slice().sort((a,b)=>(b.pending?1:0)-(a.pending?1:0));badge(j.pending);$("#mt").textContent="留言";
     $("#mb").innerHTML=threads.length?threads.map((t,i)=>`<div class="c" style="cursor:default;margin:8px 0;${t.pending?"border-left-color:var(--bad)":""}"><div class="r1"><b>${esc(t.name)}</b><span class="tag">${t.pending?"待回覆 "+t.pending:"已回覆"}</span></div><div class="m">${esc(t.email||t.key)}・最近訂單 ${esc(t.no)}</div>${t.msgs.map(m=>isCl(m)?`<div class="nt" style="background:#e6f4ea"><b style="color:var(--ok)">✓ 已結案</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span>${clNote(m)?`<pre>${esc(clNote(m))}</pre>`:""}</div>`:`<div class="nt" style="${m.from==="賣家"?"background:#efeaff":""}"><b>${esc(m.from)}</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span><pre>${esc(m.text)}</pre></div>`).join("")}<textarea id="rp${i}" rows="2" style="width:100%;margin-top:8px;padding:8px;font:inherit;border:1px solid var(--line)" placeholder="回覆內容（會寄信通知買家）"></textarea><div class="row" style="margin-top:6px"><button class="p" data-rp="${i}">送出回覆並通知</button>${t.pending?`<button data-dn="${i}">標記已處理</button>`:""}${t.msgs.length&&!isCl(t.msgs[t.msgs.length-1])?`<button data-cl="${i}">結案</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有留言</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#msgs").onclick=openMsgs;
 let merges=[];
 function mergeCount(n){todoN.merge=n||0;renderTodo();$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
-async function mergeBadge(){try{mergeCount((await api("adminMergeList")).pending)}catch(e){}}
+async function mergeBadge(){try{const j=await api("adminMergeList");mergeAll=j.list;mergeCount(j.pending)}catch(e){}}
 async function openMerges(){
-  try{const j=await api("adminMergeList");merges=j.list;mergeCount(j.pending);$("#mt").textContent="合併出貨申請";
+  try{const j=await api("adminMergeList");merges=j.list;mergeAll=j.list;mergeCount(j.pending);$("#mt").textContent="合併出貨申請";
     $("#mb").innerHTML=merges.length?merges.map((m,i)=>{const wait=m.status==="審核中";
       return `<div class="c" style="cursor:default;margin:8px 0;${wait?"border-left-color:var(--warn)":""}"><div class="r1"><b>${esc(m.email)}</b><span class="tag">${esc(m.status)}</span></div><div class="m">${esc(m.time)}</div>${m.orders.map(o=>`<div>${esc(o.no)} ${esc(o.name||"（找不到訂單）")}<div class="m">${esc(o.pay||"")}・${esc(o.ship||"")}・預計到貨 ${esc(o.eta||"未填")}</div></div>`).join("")}${m.note?`<div class="nt">備註：${esc(m.note)}</div>`:""}${m.reason?`<div class="m">給買家的說明：${esc(m.reason)}</div>`:""}${wait?`<div class="row" style="margin-top:8px"><button class="p" data-mg="已合併" data-i="${i}">通過</button><button class="d" data-mg="無法合併" data-i="${i}">不通過</button></div>`:(m.status!=="已撤回"&&m.sent!==m.status?'<div class="nt">通知信可能未寄出，請到試算表確認</div>':"")}</div>`}).join(""):'<div class="empty">目前沒有合併申請</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
