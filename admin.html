@@ -52,7 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
   </header>
@@ -77,7 +77,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const LABEL={all:"全部",unpaid:"未付款",check:"待對帳",issue:"有問題",paid:"已對帳",cancel:"已取消"};
 let pw="",sheet="",orders=[],sel=new Set(),flt="all",busy=false;
-try{pw=sessionStorage.getItem("adm")||""}catch(e){}
+try{pw=localStorage.getItem("adm")||sessionStorage.getItem("adm")||""}catch(e){}
 
 function cat(o){const p=o.pay;
   if(/取消/.test(p+o.ship))return"cancel";if(/有問題/.test(p))return"issue";
@@ -89,15 +89,16 @@ async function api(action,extra){
   const j=await r.json();
   if(!j.ok){if(j.error==="密碼錯誤")logout();throw new Error(j.error||"失敗")}
   return j}
-function logout(){pw="";try{sessionStorage.removeItem("adm")}catch(e){}$("#app").hidden=true;$("#login").style.display=""}
+function logout(){pw="";try{localStorage.removeItem("adm");sessionStorage.removeItem("adm")}catch(e){}$("#app").hidden=true;$("#login").style.display=""}
 
 async function load(name){
   try{
     const j=await api("adminList",{sheet:name!==undefined?name:sheet});
+    try{localStorage.setItem("adm",pw)}catch(e){}
     sheet=j.sheet;orders=j.orders;sel=new Set();
     $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
     $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();mergeBadge();
-  }catch(e){toast(e.message)}}
+  }catch(e){toast(e.message);if($("#app").hidden){$("#go").disabled=false;$("#go").textContent="登入"}}}
 
 function visible(){
   const q=$("#q").value.trim().toLowerCase();
@@ -157,7 +158,7 @@ async function run(key,force){
   }catch(e){toast("失敗："+e.message)}
   busy=false;document.querySelectorAll("#bar button").forEach(b=>b.disabled=false)}
 
-$("#go").onclick=()=>{pw=$("#pw").value;try{sessionStorage.setItem("adm",pw)}catch(e){}load("")};
+$("#go").onclick=()=>{pw=$("#pw").value;load("")};
 $("#pw").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
 $("#sheet").onchange=e=>load(e.target.value);
 $("#reload").onclick=()=>load(sheet);
@@ -260,7 +261,8 @@ $("#mb").onclick=async e=>{
     if(!rows.length||!confirm(`解除 ${rows.length} 筆棄單紀錄？狀態改成「已解除」，不再計算。`))return;
     try{const j=await api("adminRelease",{rows:rows});toast(`已解除 ${j.n} 筆`);abnList()}catch(x){toast(x.message)}return}
   const t=e.target.dataset.t;if(t)tool(t)};
-if(pw)load("");
+$("#out").onclick=()=>{if(confirm("要登出嗎？")){logout();location.reload()}};
+if(pw){$("#go").disabled=true;$("#go").textContent="登入中…";load("")}
 </script>
 </body>
 </html>
