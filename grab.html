@@ -34,14 +34,18 @@ function admin(){
     const show=()=>st.textContent=`查詢中…已等 ${sec()} 秒`+(sec()>=20?"（比平常久，請再等一下）":"");
     look.disabled=true;look.textContent="查詢中…";out.innerHTML="";show();const timer=setInterval(show,1000);
     try{const {list}=await api({action:"grabAdmin",password:pw.value});
+    try{localStorage.setItem("adm",pw.value)}catch(e){}
     st.textContent=`查詢完成（${new Date().toLocaleTimeString("zh-TW",{hour12:false})}），${list.length} 項待分配`;
     out.innerHTML=list.length?list.map((x,n)=>`<div class="c"><b>${esc(x.name)} ${esc(x.opt)}</b><br>${x.people} 人登記，共 ${x.qty} 個<input type="number" min="0" placeholder="實際買到幾個"><button data-n="${n}">分配並寄通知</button></div>`).join(""):"沒有待分配的登記。";
     out.onclick=async e=>{const b=e.target.closest("button");if(!b)return;const x=list[b.dataset.n],got=b.previousElementSibling.value;
       if(got===""||!confirm(`${x.name} ${x.opt}：買到 ${got} 個，送出後不能復原`))return;b.disabled=true;b.textContent="分配中，請勿關閉…";st.textContent="分配並寄通知中…";
       try{const r=await api({action:"grabDraw",password:pw.value,code:x.code,opt:x.opt,got:+got});alert(`已分配：${r.win}/${r.people} 人買到${r.listed?"\n多買的 "+r.listed+" 個已上架，首頁可以直接下單":""}${r.listError?"\n多買的沒有上架："+r.listError:""}${r.unsent.length?"\n未寄出通知，請私訊："+r.unsent.join("、"):""}`);load()}catch(y){alert(y.message);b.disabled=false;b.textContent="分配並寄通知";st.textContent="分配失敗："+y.message+"。請重新查詢，確認是否已分配。"}}
-  }catch(x){st.textContent="查詢失敗："+x.message+"，請再按一次"}
+  }catch(x){if(x.message==="密碼錯誤")try{localStorage.removeItem("adm")}catch(e){}
+      st.textContent="查詢失敗："+x.message+"，請再按一次"}
     clearInterval(timer);look.disabled=false;look.textContent="查看登記";};
   look.onclick=load;pw.onkeydown=e=>{if(e.key==="Enter")load()};
+  try{pw.value=localStorage.getItem("adm")||""}catch(e){}
+  if(pw.value)load();
 }
 location.hash==="#admin"?admin():shop().catch(e=>app.textContent="讀取失敗："+e.message);
 </script></body></html>
