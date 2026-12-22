@@ -66,6 +66,8 @@
     origWish.apply(this, arguments);
     const body = document.querySelector("#wishForm .sheet-b");
     if (!body) return;
+    const who = body.querySelector("#wWho");   // 不收稱呼／IG：欄位藏起來並清空
+    if (who) { who.value = ""; who.closest(".f").style.display = "none"; }
     let list = [];
     try { const j = await post({ action: "wishList" }); if (j.ok) list = j.list; } catch (e) {}
     if (!body.isConnected || !list.length) return;
