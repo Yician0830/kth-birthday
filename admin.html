@@ -52,7 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="out">登出</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
     <div class="row chips" id="todo"></div>
@@ -260,6 +260,12 @@ async function openMerges(){
       return `<div class="c" style="cursor:default;margin:8px 0;${wait?"border-left-color:var(--warn)":""}"><div class="r1"><b>${esc(m.email)}</b><span class="tag">${esc(m.status)}</span></div><div class="m">${esc(m.time)}</div>${m.orders.map(o=>`<div>${esc(o.no)} ${esc(o.name||"（找不到訂單）")}<div class="m">${esc(o.pay||"")}・${esc(o.ship||"")}・預計到貨 ${esc(o.eta||"未填")}</div></div>`).join("")}${m.note?`<div class="nt">備註：${esc(m.note)}</div>`:""}${m.reason?`<div class="m">給買家的說明：${esc(m.reason)}</div>`:""}${wait?`<div class="row" style="margin-top:8px"><button class="p" data-mg="已合併" data-i="${i}">通過</button><button class="d" data-mg="無法合併" data-i="${i}">不通過</button></div>`:(m.status!=="已撤回"&&m.sent!==m.status?'<div class="nt">通知信可能未寄出，請到試算表確認</div>':"")}</div>`}).join(""):'<div class="empty">目前沒有合併申請</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#merges").onclick=openMerges;
+let wishes=[];
+async function openWishes(){
+  try{wishes=(await api("adminWishList")).list;$("#mt").textContent="許願牆";
+    $("#mb").innerHTML=wishes.length?wishes.map((w,i)=>`<div class="c" style="cursor:default;margin:8px 0"><div class="r1"><b>${esc(w.who||"未留稱呼")}</b><span class="tag">${w.text?"公開中・"+w.n+" 人想要":"未公開"}</span></div><pre>${esc(w.item)}</pre><div class="m">${esc(w.link)}</div><input id="wt${i}" style="width:100%" maxlength="100" value="${esc(w.text||w.item.slice(0,100))}"><div class="row" style="margin-top:6px"><button class="p" data-wp="${i}">${w.text?"更新":"公開"}</button>${w.text?`<button data-wh="${i}">下架</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有許願</div>';
+    $("#modal").hidden=false}catch(e){toast(e.message)}}
+$("#wishes").onclick=openWishes;
 // 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
 async function lockBtns(btn,fn){
   const bs=[...btn.parentNode.querySelectorAll("button")];
@@ -270,6 +276,8 @@ $("#mb").onclick=async e=>{
   const d=e.target.dataset;
   const g=e.target.closest("[data-go]");
   if(g){$("#modal").hidden=true;flt="all";await load(g.dataset.sh);$("#q").value=g.dataset.go;render();return}
+  if(d.wp!==undefined||d.wh!==undefined){const i=+(d.wp!==undefined?d.wp:d.wh),w=wishes[i],text=d.wh!==undefined?"":$("#wt"+i).value.trim();
+    return lockBtns(e.target,async()=>{await api("adminWishSet",{row:w.row,item:w.item,text:text});toast(text?"已公開":"已下架");await openWishes()})}
   if(d.mg){const m=merges[+d.i];let reason="";
     if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
     if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
