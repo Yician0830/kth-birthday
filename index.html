@@ -2402,7 +2402,7 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   input.addEventListener("compositionend", apply);
   // 按了「去看看」之類跳到某一團的按鈕，就先清掉搜尋
   document.addEventListener("click", e => { if(searchKw && e.target.closest("[data-grp],[data-go]")){ input.value = ""; apply(); } }, true);
-  const onScroll = () => { top.hidden = window.scrollY < 600; };
+  const onScroll = () => { top.hidden = window.scrollY < 150; };
   addEventListener("scroll", onScroll, {passive:true}); onScroll();
   top.onclick = () => scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
 })();
