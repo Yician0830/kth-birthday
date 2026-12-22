@@ -117,6 +117,7 @@
 
   /* ---- 新回覆提醒：記下「每筆訂單買家看過幾則賣家回覆」（只存在買家自己的瀏覽器） ---- */
   const SEEN_KEY = "shop_msgseen";
+  const who = e => String(e || "").trim().toLowerCase();
   const getSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch (e) { return {}; } };
   const setSeen = (no, n) => {
     try {
@@ -125,7 +126,7 @@
       localStorage.setItem(SEEN_KEY, JSON.stringify(s));
     } catch (e) {}
   };
-  const unread = {};   // {訂單編號: 1}
+  const unread = {};   // {信箱: 1}（留言是跟著買家的，已讀也按信箱記）
   function refreshDot() {
     const b = document.getElementById("openLookup"); if (!b) return;
     let d = b.querySelector(".ch-dot");
@@ -135,7 +136,7 @@
     b.title = any ? "查詢訂單（有新回覆）" : "查詢訂單";
     b.setAttribute("aria-label", b.title);
   }
-  function markSeen(no, msgs) { setSeen(no, sellerN(msgs)); delete unread[no]; refreshDot(); }
+  function markSeen(email, msgs) { setSeen(who(email), sellerN(msgs)); delete unread[who(email)]; refreshDot(); }
 
   // 背景檢查：只查最近 3 筆訂單，且最多每 3 分鐘一次，避免增加伺服器負擔
   let lastCheck = 0;
@@ -143,11 +144,12 @@
     if (document.hidden || typeof CONFIG === "undefined" || !CONFIG.ORDER_API_URL || typeof getOrders !== "function") return;
     if (Date.now() - lastCheck < 180000) return;
     lastCheck = Date.now();
-    const seen = getSeen(), list = getOrders().filter(x => x.no && x.email).slice(0, 3);
-    for (const x of list) {
+    const seen = getSeen(), byEmail = new Map();
+    getOrders().forEach(x => { if (x.no && x.email && !byEmail.has(who(x.email))) byEmail.set(who(x.email), x); });
+    for (const [em, x] of [...byEmail].slice(0, 3)) {
       try {
         const j = await post({ action: "msgList", orderNo: x.no, email: x.email });
-        if (j && j.ok && Array.isArray(j.msgs)) { if (sellerN(j.msgs) > (seen[x.no] || 0)) unread[x.no] = 1; else delete unread[x.no]; }
+        if (j && j.ok && Array.isArray(j.msgs)) { if (sellerN(j.msgs) > (seen[em] || 0)) unread[em] = 1; else delete unread[em]; }
       } catch (e) {}
     }
     refreshDot();
@@ -161,7 +163,11 @@
   if (typeof origLookup === "function") {
     window.renderLookup = function () {
       origLookup.apply(this, arguments);
-      document.querySelectorAll("[data-ono]").forEach(b => { if (unread[b.dataset.ono]) b.insertAdjacentHTML("beforeend", '<span class="ch-new">有新回覆</span>'); });
+      const tagged = new Set();
+      document.querySelectorAll("[data-ono]").forEach(b => {
+        const em = who(b.dataset.oemail);
+        if (unread[em] && !tagged.has(em)) { tagged.add(em); b.insertAdjacentHTML("beforeend", '<span class="ch-new">有新回覆</span>'); }
+      });
     };
   }
 
@@ -221,7 +227,7 @@
 
     const list = div.querySelector(".ch-list"), ta = div.querySelector("textarea"), btn = div.querySelector(".ch-send"),
       err = div.querySelector(".err"), cnt = div.querySelector(".ch-cnt"), down = div.querySelector(".ch-down"), quick = div.querySelector(".ch-q");
-    let msgs = [], pending = [], sig = "", sending = false, loaded = false, newFrom = Infinity, hasNew = false, showPast = false;
+    let msgs = [], pending = [], sig = "", sending = false, loaded = false, newFrom = Infinity, hasNew = false, showPast = false, ver = 0;
 
     const multi = () => new Set(msgs.map(m => m.no).filter(Boolean)).size > 1;
     const away = () => list.scrollHeight - list.scrollTop - list.clientHeight;
@@ -253,19 +259,21 @@
     // 只有留言區真的滑到畫面裡，才算買家「看過」新回覆
     let visible = typeof IntersectionObserver === "undefined", io = null;
     if (!visible) {
-      io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && loaded) markSeen(o.orderNo, msgs); }, { threshold: 0.3 });
+      io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && loaded) markSeen(email, msgs); }, { threshold: 0.3 });
       io.observe(div);
     }
 
     async function load(first) {
+      const v = ver;
       try {
         const j = await post({ action: "msgList", orderNo: o.orderNo, email: email });
+        if (!first && (v !== ver || sending)) return;   // 送出前發出的舊回應，丟掉
         if (!j.ok) throw new Error(j.error);
         const s = JSON.stringify(j.msgs);
         if (!first && s === sig) return;          // 沒有新留言就不重畫，避免畫面跳動
         if (!first && j.msgs.length > msgs.length) newFrom = msgs.length;
         sig = s; msgs = j.msgs; loaded = true; render(first);
-        if (visible) markSeen(o.orderNo, msgs);
+        if (visible) markSeen(email, msgs);
       } catch (e) {
         if (!first) return;
         list.innerHTML = `<div class="ch-empty">暫時無法載入留言<br><button type="button">重試</button></div>`;
@@ -283,7 +291,7 @@
     async function send() {
       const text = ta.value.trim();
       if (!text || sending) return;
-      sending = true; err.textContent = "";
+      sending = true; ver++; err.textContent = "";
       ta.value = ""; sync();
       const tmp = { from: "你", t: "", text: text, pending: true };
       pending.push(tmp); render(true);
@@ -293,11 +301,12 @@
         pending = pending.filter(x => x !== tmp);
         msgs = msgs.concat({ from: "你", t: twNow(), text: text, no: o.orderNo });
         sig = ""; loaded = true; render(true);
+        ver++; sending = false;
         load(false);                               // 再向伺服器確認一次
       } catch (e) {
         pending = pending.filter(x => x !== tmp); render(true);
         ta.value = text;                           // 失敗就把內容放回輸入框
-        err.textContent = e.message || "送出失敗，請稍後再試";
+        err.textContent = friendlyErr(e.message, "送出失敗，請稍後再試");
       }
       sending = false; sync();
     }

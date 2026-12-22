@@ -40,6 +40,7 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
 .box h3{margin:16px 0 8px;font-size:15px;color:var(--mut)}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
 .c .tag.s{color:var(--mut);border-color:var(--line);background:#f4f3f7}
+#moreRow[hidden]{display:none}
 .empty{padding:40px;text-align:center;color:var(--mut);grid-column:1/-1}
 </style>
 </head>
@@ -61,6 +62,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
     <div class="row">
       <button class="p" data-a="paid">已付款(對帳完成)</button><select id="shipSel"><option value="">改出貨狀態…</option><option>未出貨</option><option>已到集運</option><option>運回中</option><option>到貨待下單</option><option>待出貨</option><option>已出貨</option><option>已完成</option></select><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
       <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
+      <button id="moreBtn">更多 ▾</button>
+    </div>
+    <div class="row" id="moreRow" hidden>
       <button class="d" data-a="cancel">取消訂單</button><button class="d" data-a="restore">復原取消</button><button class="d" data-a="abandon">標記棄單</button>
     </div>
   </div>
@@ -129,10 +133,16 @@ const ACTS={
   restore:["adminRestore",{},"復原已取消的訂單（確定已收到款才用）"],
   abandon:["adminAbandon",{},"記錄為棄單（之後同信箱下單會被標紅，也可能被擋下單）"]};
 
+// 確認視窗列出實際會動到的訂單，並提醒有沒有目前畫面上看不到的
+function picked(nos){
+  const shown=new Set(visible().map(o=>o.no)),hidden=nos.filter(n=>!shown.has(n)).length;
+  const lines=nos.slice(0,12).map(n=>{const o=orders.find(x=>x.no===n);return n+(o?" "+o.name:"")+(shown.has(n)?"":"（畫面上看不到）")});
+  if(nos.length>12)lines.push(`…還有 ${nos.length-12} 筆`);
+  return (hidden?`⚠️ 其中 ${hidden} 筆被篩選或搜尋隱藏\n`:"")+lines.join("\n")}
 async function run(key,force){
   if(busy||!sel.size)return;
   const [a,x,t]=ACTS[key],nos=[...sel],extra=Object.assign({sheet:sheet,nos:nos},x);
-  if(!force&&!confirm(`${t}\n共 ${nos.length} 筆`))return;
+  if(!force&&!confirm(`${t}\n共 ${nos.length} 筆\n\n${picked(nos)}`))return;
   if(key==="ordered"&&!force){const b=prompt("這一批的名稱（會顯示給買家）","第1批");if(b===null)return;extra.batch=b}
   if(key==="abandon"){const r=prompt("棄單原因（可留空）","到貨後未下單／未取貨");if(r===null)return;extra.reason=r}
   if(force){extra.force=true}
@@ -160,6 +170,7 @@ $("#none").onclick=()=>{sel=new Set();render()};
 $("#shipSel").onchange=e=>{const v=e.target.value;e.target.value="";if(!v)return;
   ACTS.ship=["adminPay",{ship:v},"把出貨狀態改成「"+v+"」"];run("ship")};
 $("#bar").onclick=e=>{const a=e.target.dataset.a;if(a)run(a)};
+$("#moreBtn").onclick=()=>{$("#moreRow").hidden=!$("#moreRow").hidden};
 $("#note").onclick=async()=>{
   const o=orders.find(x=>x.no===[...sel][0]);const t=prompt("賣家備註（買家查詢訂單時會看到，留空＝清除）",o?o.note:"");
   if(t===null)return;
@@ -221,10 +232,10 @@ $("#mb").onclick=async e=>{
   const d=e.target.dataset;
   if(d.rp!==undefined){const t=threads[+d.rp],text=$("#rp"+d.rp).value.trim();
     if(!text)return toast("請輸入回覆內容");if(!confirm("送出回覆並寄信通知買家？"))return;
-    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text});toast(j.mail,5000);openMsgs()}catch(x){toast(x.message)}return}
+    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text,n:t.pending});toast(j.mail,5000);openMsgs()}catch(x){toast(x.message)}return}
   if(d.cl!==undefined){const t=threads[+d.cl];const note=prompt("結案說明（會顯示在買家的聊天室，也會寄信通知；可修改或清空）","問題已處理完畢，謝謝你！");if(note===null)return;
-    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:"【結案】"+note.trim()});try{await api("adminMsgDone",{key:t.key})}catch(y){}toast("已結案。"+(j.mail||""),5000);openMsgs()}catch(x){toast(x.message)}return}
-  if(d.dn!==undefined){try{await api("adminMsgDone",{key:threads[+d.dn].key});openMsgs()}catch(x){toast(x.message)}return}
+    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:"【結案】"+note.trim(),n:t.pending});toast("已結案。"+(j.mail||""),5000);openMsgs()}catch(x){toast(x.message)}return}
+  if(d.dn!==undefined){try{const h=threads[+d.dn];await api("adminMsgDone",{key:h.key,n:h.pending});openMsgs()}catch(x){toast(x.message)}return}
   if(e.target.id==="rel"){const rows=[...document.querySelectorAll("#mb input:checked")].map(x=>x.value);
     if(!rows.length||!confirm(`解除 ${rows.length} 筆棄單紀錄？狀態改成「已解除」，不再計算。`))return;
     try{const j=await api("adminRelease",{rows:rows});toast(`已解除 ${j.n} 筆`);abnList()}catch(x){toast(x.message)}return}

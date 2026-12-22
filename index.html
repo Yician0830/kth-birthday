@@ -623,7 +623,7 @@ form input,form select,form textarea{background:var(--surface);border-color:var(
 .acts #openCart:hover{background:color-mix(in srgb,var(--accent) 86%,#000);border-color:transparent;color:var(--accent-fg)}
 .acts #openCart .n{background:var(--accent-fg);color:var(--accent)}
 /* 商品說明：標題與內容分欄 */
-.dl{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.desc-list{display:flex;flex-direction:column;gap:6px;margin-top:2px}
 .dr{display:grid;grid-template-columns:4.6em 1fr;gap:8px;font-size:13px;line-height:1.65;color:var(--fg)}
 .dr b{color:var(--muted);font-weight:700;font-size:12px;padding-top:1px;letter-spacing:.02em}
 .dr span{overflow-wrap:anywhere}
@@ -1011,9 +1011,10 @@ function getOrders(){
   try{ const l = JSON.parse(localStorage.getItem("shop_last") || "{}"); if(l.no && !a.some(x=>x.no===l.no)) a.push({no:l.no, email:l.email||"", t:0}); }catch(e){}
   return a;
 }
-function addOrder(no, email, group){
+function addOrder(no, email, group, serverDue){
   const a = getOrders().filter(x=>x.no!==no), t = Date.now(), r = payRule(group||"", t);
-  a.unshift({no, email, t, due:r.until || t + r.hours*3600e3, hrs:r.until ? 0 : r.hours});
+  const own = r.until || t + r.hours*3600e3, due = serverDue || own;   // 以伺服器算的截止時間為準
+  a.unshift({no, email, t, due, hrs:(r.until || Math.abs(due-own)>600e3) ? 0 : r.hours});
   try{ localStorage.setItem("shop_orders", JSON.stringify(a.slice(0,50))); }catch(e){}
 }
 
@@ -1057,6 +1058,7 @@ function orderTime(s){
   return Date.UTC(+m[1], +m[2]-1, +m[3], h-8, +m[5]);
 }
 function dueOf(o){
+  if(o.due) return o.due;   // 伺服器算好的截止時間
   const rec = getOrders().find(x=>x.no===o.orderNo) || {};
   if(rec.due) return rec.due;
   const t = orderTime(o.time) || rec.t || 0;
@@ -1267,7 +1269,7 @@ const stageIdx = p => CONFIG.STAGES.indexOf(String(p.progress||""));
 function descHtml(d){
   const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   if(!lines.length) return "";
-  return `<div class="dl">${lines.map(l=>{
+  return `<div class="desc-list">${lines.map(l=>{
     const m = l.match(/^([^：:]{1,8})[：:]\s*(.+)$/);
     return m ? `<div class="dr"><b>${esc(m[1])}</b><span>${esc(m[2])}</span></div>` : `<div class="dr one"><span>${esc(l)}</span></div>`;
   }).join("")}</div>`;
@@ -1649,6 +1651,7 @@ async function postOrderQueued(payload){
     clearTimeout(showT); clearInterval(tick); const q = $("#queue"); if(q) q.remove();
   }
 }
+let lastReq = null;
 async function submitOrder(e){
   e.preventDefault();
   const err=$("#err"); err.textContent="";
@@ -1667,9 +1670,11 @@ async function submitOrder(e){
   let orderNo = "", res = {};
   try{
     if(!CONFIG.ORDER_API_URL){ throw new Error("未設定 ORDER_API_URL"); }
-    const reqId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2);
+    const reqSig = JSON.stringify([name, email, items]);
+    if(!lastReq || lastReq.sig !== reqSig) lastReq = {sig:reqSig, id:(window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2)};
+    const reqId = lastReq.id;
     const j = await postOrderQueued({name,email,items,total,reqId});
-    orderNo = j.orderNo; res = j;
+    orderNo = j.orderNo; res = j; lastReq = null;
   }catch(ex){
     // 立刻重抓最新庫存，若購物車有商品賣完或不足，自動調整並告訴買家是哪幾款
     btn.textContent="確認庫存中…";
@@ -1688,7 +1693,7 @@ async function submitOrder(e){
   const gk = sel[0] ? grpKey(sel[0].p) : "";
   sel.forEach(x=>{ delete cart[x.k]; }); coGrp = null; save(); updateBadge();   // 只移除這次結帳的商品，其他團的商品還留在購物車
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
-  addOrder(orderNo, email, gk);
+  addOrder(orderNo, email, gk, res.due);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
@@ -1696,7 +1701,7 @@ async function submitOrder(e){
       ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
       ${res.groupBalance>0 && !res.balance ? `<div style="margin:10px 0 6px;padding:10px 12px;border:1.5px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--surface));color:var(--warn);font-weight:700;font-size:15px">⚠️ 尾款已在你先前的訂單扣除，這筆請全額匯款</div>` : ""}
       <div style="margin-top:4px">本次匯款金額 <b>${fmt(res.payNow)}</b></div>
-      <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(dueFrom(Date.now()))}</div>
+      <div style="color:var(--danger);font-weight:700">付款截止時間 ${when(res.due || dueFrom(Date.now(), gk))}</div>
       ${giftBox(res)}
       <div class="pay">${esc(payInfo(Date.now(), getOrders().find(x=>x.no===orderNo)))}</div>
       ${copyAcctBtn()}
