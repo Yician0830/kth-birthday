@@ -54,7 +54,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
   <header>
     <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
-    <div id="sum"></div>
+    <div id="sum"></div><div id="busy" class="m" role="status"></div>
     <div class="row chips" id="todo"></div>
   </header>
   <div id="list"></div>
@@ -92,14 +92,31 @@ async function api(action,extra){
   return j}
 function logout(){pw="";try{localStorage.removeItem("adm");sessionStorage.removeItem("adm")}catch(e){}$("#app").hidden=true;$("#login").style.display=""}
 
+// 切換團時先顯示上次讀到的清單，再到背景更新
+let seq=0,cache={},busyTimer=0;
+function loading(on){
+  clearInterval(busyTimer);const t0=Date.now(),e=$("#busy");
+  const show=()=>e.textContent=`更新中…已等 ${Math.round((Date.now()-t0)/1000)} 秒`;
+  e.textContent="";if(on){show();busyTimer=setInterval(show,1000)}}
 async function load(name){
+  const want=name!==undefined?name:sheet,my=++seq,first=$("#app").hidden;
+  if(!first){
+    if(want!==sheet){sheet=want;sel=new Set();orders=cache[want]||[];render();
+      if(!cache[want])$("#list").innerHTML='<div class="empty">讀取中…</div>'}
+    loading(true)}
   try{
-    const j=await api("adminList",{sheet:name!==undefined?name:sheet});
+    const j=await api("adminList",{sheet:want});
+    if(my!==seq)return;   // 已經切到別的團，舊的回應不用了
     try{localStorage.setItem("adm",pw)}catch(e){}
-    sheet=j.sheet;orders=j.orders;sel=new Set();
+    sheet=j.sheet;orders=j.orders;cache[sheet]=orders;
+    sel=new Set([...sel].filter(n=>orders.some(o=>o.no===n)));
     $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
-    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();mergeBadge();loadExtra();
-  }catch(e){toast(e.message);if($("#app").hidden){$("#go").disabled=false;$("#go").textContent="登入"}}}
+    $("#login").style.display="none";$("#app").hidden=false;loading(false);render();
+    if(first){msgBadge();mergeBadge()}
+    loadExtra();
+  }catch(e){if(my!==seq)return;loading(false);toast(e.message);
+    if($("#app").hidden){$("#go").disabled=false;$("#go").textContent="登入"}
+    else if(!cache[sheet])$("#list").innerHTML='<div class="empty">讀取失敗，請按「重新整理」</div>'}}
 
 function visible(){
   const q=$("#q").value.trim().toLowerCase();
@@ -155,14 +172,14 @@ async function run(key,force){
     if(j.msgs&&j.msgs.length)m+="\n"+j.msgs.join("\n");
     if(j.failed&&j.failed.length)m+="\n寄送失敗："+j.failed.join("、");
     if(j.short&&confirm(j.msgs.join("\n")+"\n\n仍要復原嗎？（會超賣，需要你自己補貨）")){busy=false;return run("restore",true)}
-    toast(m,6000);await load(sheet);
+    toast(m,6000);sel=new Set();await load(sheet);
   }catch(e){toast("失敗："+e.message)}
   busy=false;document.querySelectorAll("#bar button").forEach(b=>b.disabled=false)}
 
 $("#go").onclick=()=>{pw=$("#pw").value;load("")};
 $("#pw").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
 $("#sheet").onchange=e=>load(e.target.value);
-$("#reload").onclick=()=>load(sheet);
+$("#reload").onclick=()=>{load(sheet);msgBadge();mergeBadge()};
 $("#q").oninput=render;
 $("#chips").onclick=e=>{const f=e.target.dataset.f;if(f){flt=f;render()}};
 $("#list").onclick=e=>{const c=e.target.closest(".c");if(!c)return;const n=c.dataset.no;
@@ -224,7 +241,7 @@ let extra=[],todoN={msg:0,merge:0};
 function extraLine(no){const x=extra.find(e=>e.no===no);if(!x)return"";
   return (x.track?`<div class="pc">寄件編號 ${esc(x.track)}</div>`:"")+(x.refund?`<div class="pc">${esc(x.refund)} NT$${x.amt}</div>`:"")}
 const TODO=[["check","待對帳",x=>x.check],["msg","待回覆留言"],["merge","合併申請"],["mail","確認信未寄",x=>x.mail],["refund","待退款",x=>x.refund==="待退款"||x.memo]];
-function renderTodo(){$("#todo").innerHTML="待辦："+TODO.map(([k,l,f])=>{const n=f?extra.filter(f).length:todoN[k];
+function renderTodo(){$("#todo").innerHTML="所有團待辦："+TODO.map(([k,l,f])=>{const n=f?extra.filter(f).length:todoN[k];
   return `<button data-td="${k}"${n?' style="border-color:var(--warn);color:var(--warn)"':""}>${l} ${n}</button>`}).join("")}
 async function loadExtra(){try{extra=(await api("adminExtraList")).list;renderTodo();render()}catch(e){toast("待辦讀取失敗："+e.message)}}
 $("#todo").onclick=e=>{const k=e.target.dataset.td;if(!k)return;

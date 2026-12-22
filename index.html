@@ -1237,12 +1237,18 @@ async function fetchGrab(){
   }catch(e){ return products.filter(p=>p.grab); }   // 暫時讀不到就沿用上次的
 }
 async function fetchLive(){
+  // 預購品項最多多等 1.5 秒；更慢就先顯示一般商品（沿用上次的預購），讀到後再補上
   const grabReq = fetchGrab();
+  const grabSoon = Promise.race([grabReq, new Promise(r=>setTimeout(()=>r(null), 1500))]);
   const u = CONFIG.ORDER_API_URL + (CONFIG.ORDER_API_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
   const r = await fetch(u, {cache:"no-store"});
   const j = await r.json();
   if(!j.ok) throw new Error(j.error || "fail");
-  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)})).concat(await grabReq);
+  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)})).concat(await grabSoon.then(g=>{
+    if(g) return g;
+    grabReq.then(late=>setTimeout(()=>{ products = products.filter(p=>!p.grab).concat(late); saveProducts(); renderChips(); renderGrid(); }, 0));
+    return products.filter(p=>p.grab);
+  }));
 }
 /* 記住上次的商品清單：再次開啟時先顯示，再到背景更新（價格、庫存以下單時伺服器為準） */
 function saveProducts(){ try{ localStorage.setItem("shop_products", JSON.stringify({t:Date.now(), p:products})); }catch(e){} }
