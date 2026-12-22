@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登記代搶｜BTS周邊代購</title>
+<style>
+body{margin:0;background:#f7f4ef;color:#241a3d;font:16px/1.7 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:0 0 8px}.c{background:#fff;border:1px solid #e3ddd2;padding:14px;margin-top:12px}
+input,select{box-sizing:border-box;width:100%;font:inherit;padding:9px 10px;border:1px solid #c9b6f2;margin-top:6px;background:#fff}
+input[type=checkbox]{width:auto}button{font:inherit;font-weight:700;width:100%;padding:10px;margin-top:10px;background:#efe7fc;color:#5b35b0;border:1px solid #c9b6f2;cursor:pointer}
+ul{padding-left:20px;font-size:14px}a{color:#5b35b0}
+</style></head><body><main><a href="./">回商店</a><h1 id="t">登記代搶</h1><div id="app">載入中…</div></main>
+<script>
+const API="https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec", app=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async b=>{const j=await(await fetch(API,{method:"POST",body:JSON.stringify(b)})).json();if(!j.ok)throw new Error(j.error);return j};
+const RULES=["先登記，搶到才付款；收到通知後 24 小時內匯款","數量有限時，依登記順序分配","已登記並購買完成者，不接受任何理由取消","未付款者之後無法再跟團，並列入黑名單","官方有限購時，到達限購數量後停止接單"];
+async function shop(){
+  const {items}=await api({action:"grabList"});
+  if(!items.length){app.textContent="目前沒有開放登記的品項。";return}
+  app.innerHTML=`<div class="c"><b>代搶規則</b><ul>${RULES.map(r=>`<li>${r}</li>`).join("")}</ul></div><form class="c">
+  <select name="code">${items.map(i=>`<option value="${esc(i.code)}">${esc(i.name)}　NT$${i.price}</option>`).join("")}</select><select name="opt"></select>
+  <input name="qty" type="number" min="1" value="1" aria-label="數量" required><input name="name" placeholder="姓名" required><input name="email" type="email" placeholder="Email（通知結果用）" required><input name="ig" placeholder="IG／Threads">
+  <p><label><input name="agree" type="checkbox" required> 我同意代搶規則</label></p><button>送出登記</button></form>`;
+  const f=app.querySelector("form");
+  const opts=()=>{const o=items.find(i=>i.code===f.code.value).opts;f.opt.hidden=!o.length;f.opt.innerHTML=o.map(x=>`<option>${esc(x)}</option>`).join("")};
+  f.code.onchange=opts;opts();
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;
+    try{await api({...Object.fromEntries(new FormData(f)),action:"grabJoin",agree:true});alert("登記完成！搶購結果會寄到你的信箱。");f.reset();opts()}catch(x){alert(x.message)}b.disabled=false};
+}
+function admin(){
+  document.getElementById("t").textContent="代搶後台";
+  app.innerHTML='<input type="password" placeholder="後台密碼"><button>查看登記</button><div></div>';
+  const pw=app.querySelector("input"),out=app.querySelector("div");
+  const load=async()=>{try{const {list}=await api({action:"grabAdmin",password:pw.value});
+    out.innerHTML=list.length?list.map((x,n)=>`<div class="c"><b>${esc(x.name)} ${esc(x.opt)}</b><br>${x.people} 人登記，共 ${x.qty} 個<input type="number" min="0" placeholder="實際搶到幾個"><button data-n="${n}">分配並寄通知</button></div>`).join(""):"沒有待分配的登記。";
+    out.onclick=async e=>{const b=e.target.closest("button");if(!b)return;const x=list[b.dataset.n],got=b.previousElementSibling.value;
+      if(got===""||!confirm(`${x.name} ${x.opt}：搶到 ${got} 個，送出後不能復原`))return;b.disabled=true;
+      try{const r=await api({action:"grabDraw",password:pw.value,code:x.code,opt:x.opt,got:+got});alert(`已分配：${r.win}/${r.people} 人搶到${r.unsent.length?"\n未寄出通知，請私訊："+r.unsent.join("、"):""}`);load()}catch(y){alert(y.message);b.disabled=false}}
+  }catch(x){alert(x.message)}};
+  app.querySelector("button").onclick=load;
+}
+location.hash==="#admin"?admin():shop().catch(e=>app.textContent="讀取失敗："+e.message);
+</script></body></html>
