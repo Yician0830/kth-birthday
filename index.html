@@ -1186,11 +1186,14 @@ async function fetchLive(){
   if(!j.ok) throw new Error(j.error || "fail");
   return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)}));
 }
+/* 記住上次的商品清單：再次開啟時先顯示，再到背景更新（價格、庫存以下單時伺服器為準） */
+function saveProducts(){ try{ localStorage.setItem("shop_products", JSON.stringify({t:Date.now(), p:products})); }catch(e){} }
+function cachedProducts(){ try{ const c = JSON.parse(localStorage.getItem("shop_products")||"{}"); return Date.now()-c.t < 864e5 && Array.isArray(c.p) ? c.p : null; }catch(e){ return null; } }
 let loadFailed = false;   // 商品清單讀取失敗（不顯示範例商品，避免買家對假商品下單）
 async function loadProducts(){
   loadFailed = false;
   // 優先讀 Apps Script（庫存即時），失敗才退回試算表發布的 CSV
-  if(CONFIG.ORDER_API_URL){ try{ products = await fetchLive(); $("#notice").hidden = true; return; }catch(e){} }
+  if(CONFIG.ORDER_API_URL){ try{ products = await fetchLive(); saveProducts(); $("#notice").hidden = true; return; }catch(e){} }
   if(!CONFIG.SHEET_CSV_URL){ products = SAMPLE; $("#notice").hidden=false; $("#notice").textContent="目前顯示範例商品。請依說明設定 SHEET_CSV_URL 與 ORDER_API_URL。"; return; }
   try{
     const r = await fetch(CONFIG.SHEET_CSV_URL, {cache:"no-store"});
@@ -1219,7 +1222,7 @@ async function refreshLive(){
   try{
     const next = await fetchLive();
     if(JSON.stringify(next) === JSON.stringify(products)) return;
-    products = next;
+    products = next; saveProducts();
     if(loadFailed){ loadFailed = false; $("#notice").hidden = true; }
     const notes = reconcileCart();
     if(activeCat!=="全部" && !products.some(x=>x.category===activeCat)) activeCat="全部";
@@ -2261,7 +2264,11 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
     $("#foot").innerHTML = `<p class="ct-title">${esc(CONFIG.FOOTER)}</p><div class="ct-row">${links.join("")}</div>`;
   }
   if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
-  load(); await loadProducts();
+  load();
+  const old = cachedProducts();
+  if(old){ products = old; renderChips(); renderGrid(); updateBadge(); }
+  else { const n = $("#notice"); n.hidden = false; n.textContent = "商品載入中，請稍候…"; }
+  await loadProducts();
   if(!loadFailed) Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
   renderChips(); renderGrid(); updateBadge(); afterLoadUi();
   if(loadFailed){ let tries = 0; const t = setInterval(async()=>{ if(!loadFailed || ++tries > 3){ clearInterval(t); return; } await reloadProducts(); }, 5000); }   // 讀取失敗時自動再試 3 次
