@@ -931,6 +931,20 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none!important}
 html body .acts #openCart:hover,html body .add:not(:disabled):hover,html body .btn:not(.ghost):not(:disabled):hover,html body .cb-go:hover,html body .hero .hero-go:hover{background:color-mix(in srgb,var(--lilac) 45%,var(--surface))}
 html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
+/* ===== 首頁的預購登記區塊 ===== */
+.grab{scroll-margin-top:90px;margin-top:14px;background:var(--surface);border:1px solid var(--line)}
+.grab[hidden]{display:none}
+.grab summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 14px}
+.grab summary::-webkit-details-marker{display:none}
+.grab summary b{font-family:var(--font-serif);font-size:17px}
+.grab summary span{color:var(--muted);font-size:13px}
+.grab summary em{margin-left:auto;font-style:normal;font-weight:700;font-size:13px;color:var(--accent);border:1px solid var(--lilac);background:var(--lilac-soft);padding:3px 12px}
+.grab summary em::after{content:"我要登記"}
+.grab details[open] summary em::after{content:"收合"}
+.grab form{padding:0 14px 14px;border-top:1px solid var(--line)}
+.grab ul{margin:12px 0;padding-left:20px;font-size:13px;color:var(--muted)}
+.grab .ok{margin:8px 0 0;color:var(--ok);font-weight:700;font-size:14px}
+.grab .ok:empty{display:none}
 </style>
 </head>
 <body>
@@ -949,6 +963,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
   </section>
   <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b></div>
   <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
+  <section class="grab" id="grab" hidden></section>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
   <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
@@ -1394,7 +1409,7 @@ function renderGrid(){
   const kw = searchKw.trim().toLowerCase();
   const grp = kw ? "" : activeGrp;   // 搜尋時跨所有團找，不受分類／狀態／團的篩選限制
   const hit = p => [p.name, p.group, p.category, ...(p.options||[]).map(o=>o.name)].join(" ").toLowerCase().includes(kw);
-  ["#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
+  ["#grab","#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
   $("#empty").textContent = kw ? "找不到符合的商品，換個關鍵字試試。" : "目前沒有符合的商品。";
   const list = products.filter(p=> kw ? hit(p) : (activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -2474,6 +2489,54 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   const onScroll = () => { top.hidden = window.scrollY < 150; };
   addEventListener("scroll", onScroll, {passive:true}); onScroll();
   top.onclick = () => scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+})();
+</script>
+<script>
+/* ---- 首頁的預購登記：有開放登記的品項才顯示（後台仍在 grab.html#admin） ---- */
+(async function(){
+  const box = document.getElementById("grab");
+  const RULES = ["先登記，買到才付款；收到通知後 24 小時內匯款","數量有限時，依登記順序分配","已登記並購買完成者，不接受任何理由取消","未付款者之後無法再跟團，並列入黑名單","官方有限購時，到達限購數量後停止接單"];
+  const post = async b => { const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify(b)})).json(); if(!j.ok) throw new Error(j.error || "送出失敗"); return j; };
+  let items;
+  try{ items = (await post({action:"grabList"})).items; }catch(e){ return; }
+  if(!items || !items.length) return;
+  const by = getBuyer();
+  box.innerHTML = `<details><summary><b>預購登記</b><span>${items.length} 個品項開放中・買到才付款</span><em></em></summary>
+    <form id="grabForm">
+      <ul>${RULES.map(r=>`<li>${r}</li>`).join("")}</ul>
+      <div class="f"><label for="gCode">品項</label><select id="gCode" name="code">${items.map(i=>`<option value="${esc(i.code)}">${esc(i.name)}　${fmt(i.price)}</option>`).join("")}</select></div>
+      <div class="f" id="gOptRow"><label for="gOpt">款式</label><select id="gOpt" name="opt"></select></div>
+      <div class="f"><label for="gQty">數量</label><input id="gQty" name="qty" type="number" min="1" value="1" required></div>
+      <div class="f"><label for="gName">姓名</label><input id="gName" name="name" autocomplete="name" value="${esc(by.name)}" required></div>
+      <div class="f"><label for="gEmail">電子信箱（通知結果用）</label><input id="gEmail" name="email" type="email" autocomplete="email" value="${esc(by.email)}" required></div>
+      <div class="f"><label for="gIg">IG／Threads（選填）</label><input id="gIg" name="ig" autocomplete="off"></div>
+      <label class="agree"><input type="checkbox" name="agree" required><span>我同意預購規則</span></label>
+      <p class="err" id="gErr" role="alert"></p>
+      <button class="btn" type="submit">送出登記</button>
+      <p class="ok" id="gOk" role="status"></p>
+    </form></details>`;
+  const f = document.getElementById("grabForm"), code = document.getElementById("gCode"), opt = document.getElementById("gOpt");
+  const fillOpts = () => {
+    const o = (items.find(i=>String(i.code)===code.value) || {}).opts || [];
+    document.getElementById("gOptRow").style.display = o.length ? "" : "none";
+    opt.innerHTML = o.map(x=>`<option>${esc(x)}</option>`).join("");
+  };
+  code.onchange = fillOpts; fillOpts();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const b = f.querySelector("button"), err = document.getElementById("gErr"), ok = document.getElementById("gOk");
+    b.disabled = true; b.textContent = "送出中…"; err.textContent = ""; ok.textContent = "";
+    try{
+      await post({...Object.fromEntries(new FormData(f)), action:"grabJoin", agree:true});
+      ok.textContent = "登記完成！預購結果會寄到你的信箱。"; toast("登記完成！");
+      f.reset(); fillOpts();
+    }catch(x){ err.textContent = friendlyErr(x.message, "目前人數很多，請稍後再試一次"); }
+    b.disabled = false; b.textContent = "送出登記";
+  };
+  box.hidden = false;
+  if(searchKw) box.style.display = "none";
+  // 網址加 #grab 會直接打開，方便貼到限動
+  if(location.hash === "#grab"){ box.querySelector("details").open = true; box.scrollIntoView({block:"start"}); }
 })();
 </script>
 <script src="msgbox.js"></script>
