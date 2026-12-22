@@ -224,18 +224,25 @@ const clNote=m=>String(m.text||"").replace(CLRE,"").trim();
 function badge(n){$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
 async function msgBadge(){try{badge((await api("adminMsgList")).pending)}catch(e){}}
 async function openMsgs(){
-  try{const j=await api("adminMsgList");threads=j.threads;badge(j.pending);$("#mt").textContent="留言";
+  try{const j=await api("adminMsgList");threads=j.threads.slice().sort((a,b)=>(b.pending?1:0)-(a.pending?1:0));badge(j.pending);$("#mt").textContent="留言";
     $("#mb").innerHTML=threads.length?threads.map((t,i)=>`<div class="c" style="cursor:default;margin:8px 0;${t.pending?"border-left-color:var(--bad)":""}"><div class="r1"><b>${esc(t.name)}</b><span class="tag">${t.pending?"待回覆 "+t.pending:"已回覆"}</span></div><div class="m">${esc(t.email||t.key)}・最近訂單 ${esc(t.no)}</div>${t.msgs.map(m=>isCl(m)?`<div class="nt" style="background:#e6f4ea"><b style="color:var(--ok)">✓ 已結案</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span>${clNote(m)?`<pre>${esc(clNote(m))}</pre>`:""}</div>`:`<div class="nt" style="${m.from==="賣家"?"background:#efeaff":""}"><b>${esc(m.from)}</b> <span class="m">${esc(m.t)}${m.no?"・"+esc(m.no):""}</span><pre>${esc(m.text)}</pre></div>`).join("")}<textarea id="rp${i}" rows="2" style="width:100%;margin-top:8px;padding:8px;font:inherit;border:1px solid var(--line)" placeholder="回覆內容（會寄信通知買家）"></textarea><div class="row" style="margin-top:6px"><button class="p" data-rp="${i}">送出回覆並通知</button>${t.pending?`<button data-dn="${i}">標記已處理</button>`:""}${t.msgs.length&&!isCl(t.msgs[t.msgs.length-1])?`<button data-cl="${i}">結案</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有留言</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#msgs").onclick=openMsgs;
+// 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
+async function lockBtns(btn,fn){
+  const bs=[...btn.parentNode.querySelectorAll("button")];
+  bs.forEach(x=>x.disabled=true);
+  try{await fn()}catch(x){toast(x.message)}
+  bs.forEach(x=>x.disabled=false)}
 $("#mb").onclick=async e=>{
   const d=e.target.dataset;
-  if(d.rp!==undefined){const t=threads[+d.rp],text=$("#rp"+d.rp).value.trim();
+  if(d.rp!==undefined){const t=threads[+d.rp],box=$("#rp"+d.rp),text=box.value.trim();
     if(!text)return toast("請輸入回覆內容");if(!confirm("送出回覆並寄信通知買家？"))return;
-    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text,n:t.pending});toast(j.mail,5000);openMsgs()}catch(x){toast(x.message)}return}
+    return lockBtns(e.target,async()=>{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text,n:t.pending});box.value="";toast(j.mail,5000);await openMsgs()})}
   if(d.cl!==undefined){const t=threads[+d.cl];const note=prompt("結案說明（會顯示在買家的聊天室，也會寄信通知；可修改或清空）","問題已處理完畢，謝謝你！");if(note===null)return;
-    try{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:"【結案】"+note.trim(),n:t.pending});toast("已結案。"+(j.mail||""),5000);openMsgs()}catch(x){toast(x.message)}return}
-  if(d.dn!==undefined){try{const h=threads[+d.dn];await api("adminMsgDone",{key:h.key,n:h.pending});openMsgs()}catch(x){toast(x.message)}return}
+    return lockBtns(e.target,async()=>{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:"【結案】"+note.trim(),n:t.pending});toast("已結案。"+(j.mail||""),5000);await openMsgs()})}
+  if(d.dn!==undefined){const h=threads[+d.dn];
+    return lockBtns(e.target,async()=>{await api("adminMsgDone",{key:h.key,n:h.pending});await openMsgs()})}
   if(e.target.id==="rel"){const rows=[...document.querySelectorAll("#mb input:checked")].map(x=>x.value);
     if(!rows.length||!confirm(`解除 ${rows.length} 筆棄單紀錄？狀態改成「已解除」，不再計算。`))return;
     try{const j=await api("adminRelease",{rows:rows});toast(`已解除 ${j.n} 筆`);abnList()}catch(x){toast(x.message)}return}
