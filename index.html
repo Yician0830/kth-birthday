@@ -931,20 +931,6 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none!important}
 html body .acts #openCart:hover,html body .add:not(:disabled):hover,html body .btn:not(.ghost):not(:disabled):hover,html body .cb-go:hover,html body .hero .hero-go:hover{background:color-mix(in srgb,var(--lilac) 45%,var(--surface))}
 html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
-/* ===== 首頁的預購登記區塊 ===== */
-.grab{scroll-margin-top:90px;margin-top:14px;background:var(--surface);border:1px solid var(--line)}
-.grab[hidden]{display:none}
-.grab summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 14px}
-.grab summary::-webkit-details-marker{display:none}
-.grab summary b{font-family:var(--font-serif);font-size:17px}
-.grab summary span{color:var(--muted);font-size:13px}
-.grab summary em{margin-left:auto;font-style:normal;font-weight:700;font-size:13px;color:var(--accent);border:1px solid var(--lilac);background:var(--lilac-soft);padding:3px 12px}
-.grab summary em::after{content:"我要登記"}
-.grab details[open] summary em::after{content:"收合"}
-.grab form{padding:0 14px 14px;border-top:1px solid var(--line)}
-.grab ul{margin:12px 0;padding-left:20px;font-size:13px;color:var(--muted)}
-.grab .ok{margin:8px 0 0;color:var(--ok);font-weight:700;font-size:14px}
-.grab .ok:empty{display:none}
 </style>
 </head>
 <body>
@@ -963,7 +949,6 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
   </section>
   <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b></div>
   <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
-  <section class="grab" id="grab" hidden></section>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
   <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
@@ -1235,12 +1220,25 @@ function countdown(ms){
 }
 
 /* ---- 商品載入 ---- */
+/* ---- 預購登記品項：當成一般商品顯示，按鈕改為「登記」（後台仍在 grab.html#admin） ---- */
+const GRAB_GROUP = "預購登記";
+const GRAB_RULES = ["先登記，買到才付款；收到通知後 24 小時內匯款","數量有限時，依登記順序分配","已登記並購買完成者，不接受任何理由取消","未付款者之後無法再跟團，並列入黑名單","官方有限購時，到達限購數量後停止接單"];
+async function fetchGrab(){
+  try{
+    const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify({action:"grabList"})})).json();
+    if(!j.ok) throw new Error(j.error);
+    return j.items.map(x=>({ id:"grab:"+x.code, code:x.code, grab:true, name:String(x.name), price:Number(x.price)||0,
+      image:x.image||"", category:x.category||GRAB_GROUP, group:x.group||GRAB_GROUP, description:x.description||"",
+      stock:999, options:(x.opts||[]).map(n=>({name:String(n), stock:999})), tag:"預購", end:parseTime(x.end) }));
+  }catch(e){ return products.filter(p=>p.grab); }   // 暫時讀不到就沿用上次的
+}
 async function fetchLive(){
+  const grabReq = fetchGrab();
   const u = CONFIG.ORDER_API_URL + (CONFIG.ORDER_API_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
   const r = await fetch(u, {cache:"no-store"});
   const j = await r.json();
   if(!j.ok) throw new Error(j.error || "fail");
-  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)}));
+  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)})).concat(await grabReq);
 }
 /* 記住上次的商品清單：再次開啟時先顯示，再到背景更新（價格、庫存以下單時伺服器為準） */
 function saveProducts(){ try{ localStorage.setItem("shop_products", JSON.stringify({t:Date.now(), p:products})); }catch(e){} }
@@ -1373,9 +1371,10 @@ function grpInfo(items){
   if(!shop.length) shop = uniq(items.map(p=>p.category));
   const ship = pick(/^(?:官方預計出貨(?:時間)?|預計出貨(?:時間)?)\s*[：:]\s*(.+)$/);
   const row = (k,v) => v ? `<p class="paynote"><b>${k}</b>${esc(v)}</p>` : "";
-  return row("通路／站子", shop.join("、")) + row("付款方式", `匯款（${payText(items[0])}）`) + row("官方預計出貨", ship.join("、"));
+  const pay = items.every(p=>p.grab) ? "先登記，買到才匯款" : `匯款（${payText(items[0])}）`;
+  return row("通路／站子", items.every(p=>p.grab) && !pick(/^(?:通路\/站子|通路|站子)\s*[：:]\s*(.+)$/).length ? "" : shop.join("、")) + row("付款方式", pay) + row("官方預計出貨", ship.join("、"));
 }
-function payLine(p){ return `<p class="paytag">匯款：${payText(p)}</p>`; }
+function payLine(p){ return `<p class="paytag">${p.grab ? "先登記，買到才付款" : "匯款："+payText(p)}</p>`; }
 function renderOverview(){
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
   const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -1409,7 +1408,7 @@ function renderGrid(){
   const kw = searchKw.trim().toLowerCase();
   const grp = kw ? "" : activeGrp;   // 搜尋時跨所有團找，不受分類／狀態／團的篩選限制
   const hit = p => [p.name, p.group, p.category, ...(p.options||[]).map(o=>o.name)].join(" ").toLowerCase().includes(kw);
-  ["#grab","#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
+  ["#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
   $("#empty").textContent = kw ? "找不到符合的商品，換個關鍵字試試。" : "目前沒有符合的商品。";
   const list = products.filter(p=> kw ? hit(p) : (activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
@@ -1456,7 +1455,7 @@ function renderGrid(){
       ${wl}
       ${whenLine}
       ${bonusLine(p)}
-      <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":"加入"}</button></div></div>
+      <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入"}</button></div></div>
     </article>`;
   }).join("");
   document.querySelectorAll("select.opt").forEach(x=>{
@@ -1591,6 +1590,7 @@ function add(id,opt){
   const p = products.find(x=>x.id===id); if(!p) return;
   if(saleState(p)!=="live"){ toast("目前不在販售時間"); return; }
   if(hasOpts(p) && !opt){ toast("請先選擇款式"); return; }
+  if(p.grab){ renderGrab(p,opt); return; }
   const k = keyOf(id,opt), cur = cart[k]||0;
   if(cur+1>limitOf(p)){ toast(`每人限購 ${limitOf(p)} 個`); return; }
   if(cur+1>stockOf(p,opt)){ toast("已達庫存上限"); return; }
@@ -2297,6 +2297,38 @@ function renderWait(id){
   };
 }
 
+/* ---- 預購登記表單 ---- */
+function renderGrab(p, opt){
+  const by = getBuyer();
+  openSheet(`<div class="sheet-h"><h3>預購登記</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
+    <form id="grabForm" style="display:flex;flex-direction:column;min-height:0;flex:1">
+      <div class="sheet-b">
+        <p style="margin:12px 0 0;font-weight:700">${esc(p.name)}${opt?"｜"+esc(opt):""}　${fmt(p.price)}</p>
+        <div class="f"><label for="gQty">數量</label><input id="gQty" name="qty" type="number" min="1" value="1" required></div>
+        <div class="f"><label for="gName">姓名</label><input id="gName" name="name" autocomplete="name" value="${esc(by.name)}" required></div>
+        <div class="f"><label for="gEmail">電子信箱（通知結果用）</label><input id="gEmail" name="email" type="email" autocomplete="email" value="${esc(by.email)}" required></div>
+        <div class="f"><label for="gIg">IG／Threads（選填）</label><input id="gIg" name="ig" autocomplete="off"></div>
+        <ul class="hint" style="padding-left:20px">${GRAB_RULES.map(r=>`<li>${r}</li>`).join("")}</ul>
+        <label class="agree"><input type="checkbox" name="agree" required><span>我同意預購規則</span></label>
+        <p class="err" id="gErr" role="alert"></p>
+      </div>
+      <div class="sheet-f"><button class="btn" id="gBtn" type="submit">送出登記</button></div>
+    </form>`);
+  const f = $("#grabForm");
+  f.onsubmit = async e=>{
+    e.preventDefault();
+    const b = $("#gBtn"), err = $("#gErr");
+    const body = {...Object.fromEntries(new FormData(f)), code:p.code, action:"grabJoin", agree:true};
+    if(opt) body.opt = opt;
+    b.disabled = true; b.textContent = "送出中…"; err.textContent = "";
+    try{
+      const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify(body)})).json();
+      if(!j.ok) throw new Error(j.error || "登記失敗");
+      closeLayer(); toast("登記完成！預購結果會寄到你的信箱");
+    }catch(ex){ b.disabled = false; b.textContent = "送出登記"; err.textContent = friendlyErr(ex.message, "目前人數很多，請稍後再試一次"); }
+  };
+}
+
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
@@ -2360,6 +2392,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   await loadProducts();
   if(!loadFailed) Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
   renderChips(); renderGrid(); updateBadge(); afterLoadUi(); restoreView();
+  if(location.hash==="#grab"){ const g = products.find(p=>p.grab); if(g){ activeGrp = grpKey(g); renderGrid(); $("#grid").scrollIntoView({block:"center"}); } }
   if(loadFailed){ let tries = 0; const t = setInterval(async()=>{ if(!loadFailed || ++tries > 3){ clearInterval(t); return; } await reloadProducts(); }, 5000); }   // 讀取失敗時自動再試 3 次
   (function tick(){ setTimeout(async()=>{ await refreshLive(); tick(); }, 35000 + Math.random()*25000); })(); // 每 35～60 秒（錯開時間）更新庫存
   checkDue();
@@ -2489,54 +2522,6 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   const onScroll = () => { top.hidden = window.scrollY < 150; };
   addEventListener("scroll", onScroll, {passive:true}); onScroll();
   top.onclick = () => scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
-})();
-</script>
-<script>
-/* ---- 首頁的預購登記：有開放登記的品項才顯示（後台仍在 grab.html#admin） ---- */
-(async function(){
-  const box = document.getElementById("grab");
-  const RULES = ["先登記，買到才付款；收到通知後 24 小時內匯款","數量有限時，依登記順序分配","已登記並購買完成者，不接受任何理由取消","未付款者之後無法再跟團，並列入黑名單","官方有限購時，到達限購數量後停止接單"];
-  const post = async b => { const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify(b)})).json(); if(!j.ok) throw new Error(j.error || "送出失敗"); return j; };
-  let items;
-  try{ items = (await post({action:"grabList"})).items; }catch(e){ return; }
-  if(!items || !items.length) return;
-  const by = getBuyer();
-  box.innerHTML = `<details><summary><b>預購登記</b><span>${items.length} 個品項開放中・買到才付款</span><em></em></summary>
-    <form id="grabForm">
-      <ul>${RULES.map(r=>`<li>${r}</li>`).join("")}</ul>
-      <div class="f"><label for="gCode">品項</label><select id="gCode" name="code">${items.map(i=>`<option value="${esc(i.code)}">${esc(i.name)}　${fmt(i.price)}</option>`).join("")}</select></div>
-      <div class="f" id="gOptRow"><label for="gOpt">款式</label><select id="gOpt" name="opt"></select></div>
-      <div class="f"><label for="gQty">數量</label><input id="gQty" name="qty" type="number" min="1" value="1" required></div>
-      <div class="f"><label for="gName">姓名</label><input id="gName" name="name" autocomplete="name" value="${esc(by.name)}" required></div>
-      <div class="f"><label for="gEmail">電子信箱（通知結果用）</label><input id="gEmail" name="email" type="email" autocomplete="email" value="${esc(by.email)}" required></div>
-      <div class="f"><label for="gIg">IG／Threads（選填）</label><input id="gIg" name="ig" autocomplete="off"></div>
-      <label class="agree"><input type="checkbox" name="agree" required><span>我同意預購規則</span></label>
-      <p class="err" id="gErr" role="alert"></p>
-      <button class="btn" type="submit">送出登記</button>
-      <p class="ok" id="gOk" role="status"></p>
-    </form></details>`;
-  const f = document.getElementById("grabForm"), code = document.getElementById("gCode"), opt = document.getElementById("gOpt");
-  const fillOpts = () => {
-    const o = (items.find(i=>String(i.code)===code.value) || {}).opts || [];
-    document.getElementById("gOptRow").style.display = o.length ? "" : "none";
-    opt.innerHTML = o.map(x=>`<option>${esc(x)}</option>`).join("");
-  };
-  code.onchange = fillOpts; fillOpts();
-  f.onsubmit = async e => {
-    e.preventDefault();
-    const b = f.querySelector("button"), err = document.getElementById("gErr"), ok = document.getElementById("gOk");
-    b.disabled = true; b.textContent = "送出中…"; err.textContent = ""; ok.textContent = "";
-    try{
-      await post({...Object.fromEntries(new FormData(f)), action:"grabJoin", agree:true});
-      ok.textContent = "登記完成！預購結果會寄到你的信箱。"; toast("登記完成！");
-      f.reset(); fillOpts();
-    }catch(x){ err.textContent = friendlyErr(x.message, "目前人數很多，請稍後再試一次"); }
-    b.disabled = false; b.textContent = "送出登記";
-  };
-  box.hidden = false;
-  if(searchKw) box.style.display = "none";
-  // 網址加 #grab 會直接打開，方便貼到限動
-  if(location.hash === "#grab"){ box.querySelector("details").open = true; box.scrollIntoView({block:"start"}); }
 })();
 </script>
 <script src="msgbox.js"></script>
