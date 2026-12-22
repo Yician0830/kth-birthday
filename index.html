@@ -928,7 +928,7 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .bday .brand::after{content:"";position:absolute;left:0;top:-13px;width:26px;height:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%2034%27%3E%3Cg%20fill%3D%27%23fffaf0%27%20stroke%3D%27%236b4a32%27%20stroke-width%3D%272%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2720%27%20rx%3D%2715%27%20ry%3D%2713%27/%3E%3C/g%3E%3Cg%20fill%3D%27%236b4a32%27%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2723%27%20rx%3D%272.6%27%20ry%3D%271.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 
 /* ---- 主要按鈕改柔和：淡紫底、深紫字、細框（停用的按鈕維持原樣） ---- */
-html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none}
+html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none!important}
 html body .acts #openCart:hover,html body .add:not(:disabled):hover,html body .btn:not(.ghost):not(:disabled):hover,html body .cb-go:hover,html body .hero .hero-go:hover{background:color-mix(in srgb,var(--lilac) 45%,var(--surface))}
 html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 </style>
@@ -1024,6 +1024,24 @@ let products = [], cart = {}, activeCat = "全部", activeSt = "全部", activeG
 /* ---- 記住買家姓名與信箱（只存在這個瀏覽器，結帳時自動帶入） ---- */
 function getBuyer(){ try{ const b = JSON.parse(localStorage.getItem("shop_buyer")||"{}"); return {name:String(b.name||""), email:String(b.email||"")}; }catch(e){ return {name:"",email:""}; } }
 function saveBuyer(name,email){ try{ localStorage.setItem("shop_buyer", JSON.stringify({name,email})); }catch(e){} }
+/* ---- 重新整理後回到原本的團、篩選和捲動位置（只記在這個分頁） ---- */
+let savedView = null, touched = false;
+try{
+  const nav = performance.getEntriesByType("navigation")[0];
+  if(nav && nav.type !== "navigate") savedView = JSON.parse(sessionStorage.getItem("shop_view"));
+  history.scrollRestoration = "manual";
+}catch(e){}
+["wheel","touchstart","pointerdown","keydown"].forEach(k=>addEventListener(k, ()=>{ touched = true; }, {passive:true, once:true}));
+addEventListener("pagehide", ()=>{ try{ sessionStorage.setItem("shop_view", JSON.stringify({g:activeGrp, c:activeCat, s:activeSt, q:searchKw, y:scrollY})); }catch(e){} });
+function restoreView(){
+  const v = savedView;
+  if(!v || touched || !products.length) return;
+  activeGrp = v.g; activeCat = v.c; activeSt = v.s; searchKw = v.q || "";
+  const i = document.getElementById("search"); if(i) i.value = searchKw;
+  renderChips(); renderGrid();
+  const go = ()=>{ if(!touched) scrollTo({top:v.y, behavior:"instant"}); };
+  requestAnimationFrame(go); setTimeout(go, 500);   // 圖片排版完再對一次位置
+}
 function load(){ try{ cart = JSON.parse(localStorage.getItem("shop_cart") || "{}"); }catch(e){ cart = {}; } }
 function save(){ try{ localStorage.setItem("shop_cart", JSON.stringify(cart)); }catch(e){} }
 
@@ -2296,11 +2314,11 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeLayer(); });
   if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
   load();
   const old = cachedProducts();
-  if(old){ products = old; renderChips(); renderGrid(); updateBadge(); }
+  if(old){ products = old; renderChips(); renderGrid(); updateBadge(); restoreView(); }
   else { const n = $("#notice"); n.hidden = false; n.textContent = "商品載入中，請稍候…"; }
   await loadProducts();
   if(!loadFailed) Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
-  renderChips(); renderGrid(); updateBadge(); afterLoadUi();
+  renderChips(); renderGrid(); updateBadge(); afterLoadUi(); restoreView();
   if(loadFailed){ let tries = 0; const t = setInterval(async()=>{ if(!loadFailed || ++tries > 3){ clearInterval(t); return; } await reloadProducts(); }, 5000); }   // 讀取失敗時自動再試 3 次
   (function tick(){ setTimeout(async()=>{ await refreshLive(); tick(); }, 35000 + Math.random()*25000); })(); // 每 35～60 秒（錯開時間）更新庫存
   checkDue();
