@@ -1950,8 +1950,10 @@ function dueRow(x){
 }
 // 賣家在試算表「賣家備註」欄寫的內容
 function noteBox(x){
-  if(!x.sellerNote) return "";
-  return `<div class="snote"><p class="snote-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>賣家備註</p><p class="snote-t">${esc(x.sellerNote)}</p></div>`;
+  let ex = x.trackNo ? `<div class="sum"><span>寄件編號</span><b style="color:var(--fg)">${esc(x.trackNo)}</b></div>` : "";
+  if(x.refundStatus && !(Array.isArray(x.failed) && x.failed.length)) ex += `<div class="sum"><span>退款 ${fmt(x.refundAmt||0)}</span>${pill(x.refundStatus)}</div>`;
+  if(!x.sellerNote) return ex;
+  return ex + `<div class="snote"><p class="snote-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>賣家備註</p><p class="snote-t">${esc(x.sellerNote)}</p></div>`;
 }
 // 有商品缺貨／官方下單失敗：列出缺貨的品項、應退金額與退款狀態（資料來自試算表「缺貨明細」「退款狀態」欄）
 function failBox(x){

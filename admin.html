@@ -55,10 +55,11 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
     <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div>
+    <div class="row chips" id="todo"></div>
   </header>
   <div id="list"></div>
   <div id="bar">
-    <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button></div>
+    <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button><button id="trk">寄件編號</button><button id="rfd">退款紀錄</button></div>
     <div class="row">
       <button class="p" data-a="paid">已付款(對帳完成)</button><select id="shipSel"><option value="">改出貨狀態…</option><option>未出貨</option><option>已到集運</option><option>運回中</option><option>到貨待下單</option><option>待出貨</option><option>已出貨</option><option>已完成</option></select><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
       <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
@@ -97,7 +98,7 @@ async function load(name){
     try{localStorage.setItem("adm",pw)}catch(e){}
     sheet=j.sheet;orders=j.orders;sel=new Set();
     $("#sheet").innerHTML=j.sheets.map(n=>`<option value="${esc(n)}"${n===sheet?" selected":""}>${esc(n.replace(/^訂單-?/,"")||"（舊訂單）")}</option>`).join("");
-    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();mergeBadge();
+    $("#login").style.display="none";$("#app").hidden=false;render();msgBadge();mergeBadge();loadExtra();
   }catch(e){toast(e.message);if($("#app").hidden){$("#go").disabled=false;$("#go").textContent="登入"}}}
 
 function visible(){
@@ -116,11 +117,11 @@ function render(){
       <div class="m">${esc(o.name)}${o.ig?"・"+esc(o.ig):""}${o.email?"・"+esc(o.email):""}</div>
       <pre>${esc(o.detail)}</pre>
       <div class="m">本次應匯 NT$${o.payNow}${o.last5?"・末五碼 "+esc(o.last5):""}${k==="unpaid"&&o.due?"・期限 "+esc(o.due):""}${o.gift?"・贈品 "+esc(o.gift):""}</div>
-      ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${o.abn?`<div class="nt" style="background:#fde8e8">${esc(o.abn)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
+      ${o.procure?`<div class="pc">${esc(o.procure)}</div>`:""}${extraLine(o.no)}${o.abn?`<div class="nt" style="background:#fde8e8">${esc(o.abn)}</div>`:""}${o.note?`<div class="nt">備註：${esc(o.note)}</div>`:""}</div>`}).join("")
     :'<div class="empty">沒有符合的訂單</div>';
   bar()}
 
-function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none"}
+function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none";$("#rfd").style.display=sel.size===1?"":"none"}
 
 const ACTS={
   paid:["adminPay",{pay:"已付款(完成對帳)"},"標記為「已付款(完成對帳)」"],
@@ -219,10 +220,31 @@ async function abnList(){
     $("#mb").innerHTML=j.list.length?j.list.map(a=>`<label class="c" style="display:block;margin:6px 0"><input type="checkbox" value="${a.row}"${a.state==="有效"?"":" disabled"}> <b>${esc(a.no)}</b> ${esc(a.name)}・${esc(a.key)}<div class="m">${esc(a.time)}・${esc(a.grp)}・NT$${a.amt}・${esc(a.reason)}・<b>${esc(a.state)}</b></div></label>`).join("")+'<button class="p" id="rel">解除選取的棄單紀錄</button>':'<div class="empty">目前沒有棄單紀錄</div>';
   }catch(e){toast(e.message)}}
 let threads=[];
+let extra=[],todoN={msg:0,merge:0};
+function extraLine(no){const x=extra.find(e=>e.no===no);if(!x)return"";
+  return (x.track?`<div class="pc">寄件編號 ${esc(x.track)}</div>`:"")+(x.refund?`<div class="pc">${esc(x.refund)} NT$${x.amt}</div>`:"")}
+const TODO=[["check","待對帳",x=>x.check],["msg","待回覆留言"],["merge","合併申請"],["mail","確認信未寄",x=>x.mail],["refund","待退款",x=>x.refund==="待退款"||x.memo]];
+function renderTodo(){$("#todo").innerHTML="待辦："+TODO.map(([k,l,f])=>{const n=f?extra.filter(f).length:todoN[k];
+  return `<button data-td="${k}"${n?' style="border-color:var(--warn);color:var(--warn)"':""}>${l} ${n}</button>`}).join("")}
+async function loadExtra(){try{extra=(await api("adminExtraList")).list;renderTodo();render()}catch(e){toast("待辦讀取失敗："+e.message)}}
+$("#todo").onclick=e=>{const k=e.target.dataset.td;if(!k)return;
+  if(k==="msg")return openMsgs();if(k==="merge")return openMerges();
+  const list=extra.filter(TODO.find(t=>t[0]===k)[2]);
+  $("#mt").textContent=e.target.textContent;
+  $("#mb").innerHTML=list.length?list.map(x=>`<button style="display:block;width:100%;margin:6px 0;text-align:left" data-go="${esc(x.no)}" data-sh="${esc(x.sheet)}">${esc(x.no)}　${esc(x.name)}　<span class="m">${esc(x.sheet)}${x.memo?"・備註提醒多收款":""}</span></button>`).join(""):'<div class="empty">目前沒有</div>';
+  $("#modal").hidden=false};
+$("#trk").onclick=async()=>{const nos=[...sel],x=extra.find(e=>e.no===nos[0]);
+  const t=prompt(`寄件編號（套用到選取的 ${nos.length} 筆，買家查詢時看得到；留空＝清除）`,x?x.track:"");if(t===null)return;
+  try{await api("adminExtraSave",{nos:nos,track:t});toast("已更新寄件編號");await loadExtra()}catch(e){toast("失敗："+e.message)}};
+$("#rfd").onclick=async()=>{const nos=[...sel],x=extra.find(e=>e.no===nos[0])||{};
+  const a=prompt("退款金額（填 0＝清除退款紀錄）",x.amt||"");if(a===null)return;
+  const amt=Number(a);if(a.trim()===""||!(amt>=0))return toast("請輸入數字");
+  let st="";if(amt>0)st=confirm(`退款 NT$${amt}：已經匯給買家了嗎？\n\n確定＝已退款\n取消＝待退款`)?"已退款":"待退款";
+  try{await api("adminExtraSave",{nos:nos,refund:st,amt:amt});toast(st?"已記錄："+st:"已清除退款紀錄");await loadExtra()}catch(e){toast("失敗："+e.message)}};
 const CLRE=/^\s*(?:【結案】|\[結案\]|\/結案)\s*/;
 const isCl=m=>m.from==="賣家"&&CLRE.test(String(m.text||""));
 const clNote=m=>String(m.text||"").replace(CLRE,"").trim();
-function badge(n){$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
+function badge(n){todoN.msg=n||0;renderTodo();$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
 async function msgBadge(){try{badge((await api("adminMsgList")).pending)}catch(e){}}
 async function openMsgs(){
   try{const j=await api("adminMsgList");threads=j.threads.slice().sort((a,b)=>(b.pending?1:0)-(a.pending?1:0));badge(j.pending);$("#mt").textContent="留言";
@@ -230,7 +252,7 @@ async function openMsgs(){
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#msgs").onclick=openMsgs;
 let merges=[];
-function mergeCount(n){$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
+function mergeCount(n){todoN.merge=n||0;renderTodo();$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
 async function mergeBadge(){try{mergeCount((await api("adminMergeList")).pending)}catch(e){}}
 async function openMerges(){
   try{const j=await api("adminMergeList");merges=j.list;mergeCount(j.pending);$("#mt").textContent="合併出貨申請";
@@ -246,6 +268,8 @@ async function lockBtns(btn,fn){
   bs.forEach(x=>x.disabled=false)}
 $("#mb").onclick=async e=>{
   const d=e.target.dataset;
+  const g=e.target.closest("[data-go]");
+  if(g){$("#modal").hidden=true;flt="all";await load(g.dataset.sh);$("#q").value=g.dataset.go;render();return}
   if(d.mg){const m=merges[+d.i];let reason="";
     if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
     if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
