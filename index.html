@@ -931,6 +931,10 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none!important}
 html body .acts #openCart:hover,html body .add:not(:disabled):hover,html body .btn:not(.ghost):not(:disabled):hover,html body .cb-go:hover,html body .hero .hero-go:hover{background:color-mix(in srgb,var(--lilac) 45%,var(--surface))}
 html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
+/* 電腦版卡片大小固定：寬螢幕一列 5 個，不論品項多少（螢幕較窄時改 4、3 個） */
+@media (min-width:900px){ .grid,.grid.few{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none} }
+@media (min-width:1200px){ .grid,.grid.few{grid-template-columns:repeat(4,minmax(0,1fr))} }
+@media (min-width:1500px){ .grid,.grid.few{grid-template-columns:repeat(5,minmax(0,1fr))} }
 </style>
 </head>
 <body>
