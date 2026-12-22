@@ -1069,7 +1069,7 @@ function payRule(group, t){
   const hrs = Number(p && p.payhours) || Number(g.hours) || 0;
   if(hrs) return {hours:hrs};
   // 沒有手動設定：這個團有截團時間（同團商品 end 取最晚）就到截團時間，否則 24 小時
-  const end = group ? Math.max(0, ...products.filter(x=>grpKey(x)===group).map(x=>Number(x.end)||0)) : 0;
+  const end = group ? Math.max(0, ...products.filter(x=>!x.grab && grpKey(x)===group).map(x=>Number(x.end)||0)) : 0;
   if(end > t) return {until:end};
   return {hours: CONFIG.DEFAULT_PAY_HOURS};
 }
@@ -1228,8 +1228,8 @@ async function fetchGrab(){
     const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify({action:"grabList"})})).json();
     if(!j.ok) throw new Error(j.error);
     return j.items.map(x=>({ id:"grab:"+x.code, code:x.code, grab:true, name:String(x.name), price:Number(x.price)||0,
-      image:x.image||"", category:x.category||GRAB_GROUP, group:x.group||GRAB_GROUP, description:x.description||"",
-      stock:999, options:(x.opts||[]).map(n=>({name:String(n), stock:999})), tag:"預購", end:parseTime(x.end) }));
+      image:x.image||"", category:x.category||GRAB_GROUP, group:x.group||"預購", description:x.description||"",
+      stock:999, options:(x.opts||[]).map(n=>({name:String(n), stock:999})), tag:"預購", end:typeof x.end==="number" ? x.end : parseTime(x.end) }));
   }catch(e){ return products.filter(p=>p.grab); }   // 暫時讀不到就沿用上次的
 }
 async function fetchLive(){
