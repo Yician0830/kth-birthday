@@ -1021,6 +1021,13 @@ body.home :is(#ov,#chips,#stChips,#serTabs,#grpHead,#grid,#empty){display:none!i
 /* ===== 首頁橫幅：自動顯示下一個開賣（或開團中）的團 ===== */
 #hero{display:none;margin:16px 0 0;padding:9px 16px;border-radius:99px;background:var(--lilac-soft);color:var(--accent);font-family:var(--font-serif);font-size:16px;font-weight:700;text-align:center}
 body.home #hero{display:block}
+/* 分類卡片置中、直角（與商品頁一致） */
+#home .hm-cats{display:flex;flex-wrap:wrap;justify-content:center}
+#home .hm-cats button{width:calc((100% - 100px)/6);border-radius:0!important}
+#home .hm-cats :is(img,.hm-no,em){border-radius:0!important}
+@media (max-width:760px){#home .hm-cats button{width:calc((100% - 12px)/2)}}
+/* 按鈕統一直角 */
+button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,textarea,.cart-btn .n{border-radius:0!important}
 </style>
 </head>
 <body>
