@@ -1036,6 +1036,13 @@ button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,
 /* 優惠價用紅色 */
 .bonus.deal{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);font-size:13px}
 .line .t .deal-now{display:inline;color:var(--danger);font-size:15px;font-weight:800}
+/* 分類分頁：融入版面（文字＋底線，和團標題連在一起） */
+.sertabs{gap:0 28px;margin:10px 0 0;border-bottom:1px solid var(--line)}
+.sertabs b{display:none}
+.sertabs button,.sertabs button[aria-pressed="true"]{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 2px;color:var(--muted)}
+.sertabs button:hover{color:var(--accent)}
+.sertabs button[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.sertabs:not([hidden])+.grphead{margin-top:6px;border-top:0;border-image:none}
 </style>
 </head>
 <body>
