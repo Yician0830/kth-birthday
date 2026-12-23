@@ -1033,6 +1033,9 @@ button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,
 .menu button,.menu button[aria-current="page"]{background:none;border:0;border-bottom:2px solid transparent;padding:10px 4px;color:var(--muted)}
 .menu button:hover{color:var(--accent)}
 .menu button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+/* 優惠價用紅色 */
+.bonus.deal{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);font-size:13px}
+.line .t .deal-now{display:inline;color:var(--danger);font-size:15px;font-weight:800}
 </style>
 </head>
 <body>
@@ -1476,11 +1479,11 @@ const hasDeal = p => Number(p.deal_qty)>1 && Number(p.deal_price)>0 && Number(p.
 const sameQty = (p, items) => items.reduce((s,x)=>s+(x.p.id===p.id?x.q:0),0);
 const unitPrice = (p, items) => hasDeal(p) && sameQty(p,items)>=Number(p.deal_qty) ? Math.round(Number(p.deal_price)) : p.price;
 const itemsTotal = items => items.reduce((s,x)=>s+unitPrice(x.p,items)*x.q,0);
-const dealLine = p => hasDeal(p) ? `<p class="bonus">🏷️ ${Number(p.deal_qty)} 個以上，每個 ${fmt(Math.round(p.deal_price))}</p>` : "";
+const dealLine = p => hasDeal(p) ? `<p class="bonus deal">🏷️ ${Number(p.deal_qty)} 個以上，每個 ${fmt(Math.round(p.deal_price))}</p>` : "";
 function cartPrice(p, items){
   if(!hasDeal(p)) return fmt(p.price);
   const need = Number(p.deal_qty)-sameQty(p,items), u = unitPrice(p,items);
-  return u<p.price ? `<s>${fmt(p.price)}</s> ${fmt(u)}　優惠價` : `${fmt(p.price)}　再加 ${need} 個享優惠價`;
+  return u<p.price ? `<s>${fmt(p.price)}</s> <b class="deal-now">${fmt(u)}　優惠價</b>` : `${fmt(p.price)}　再加 ${need} 個享優惠價`;
 }
 function payText(p){
   const b = balOf(p);
