@@ -1277,7 +1277,7 @@ function rowsToProducts(rows){
   const head = rows[0].map(h=>h.trim().toLowerCase());
   return rows.slice(1).map(r=>{
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
-      id:o.id, name:o.name, price:Number(o.price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
+      id:o.id, name:o.name, price:Number(o.price)||0, deal_qty:Number(o.deal_qty)||0, deal_price:Number(o.deal_price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", shop:String(o.shop||o["通路"]||"").trim(), status:(o.status||"on").toLowerCase(), tag:o.tag||"",
       start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), bonus:o.bonus||"", eta:o.eta||o["預計到貨"]||o.arrival||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty), bonusTotal:(o.bonus_total===undefined||o.bonus_total==="")?((o["贈品總數"]===undefined||o["贈品總數"]==="")?null:Number(o["贈品總數"])):Number(o.bonus_total)
     };
@@ -1471,7 +1471,17 @@ const needSplit = () => cartGroups().length>1;   // 每個團有自己的訂單�
 let coGrp = null;   // 結帳時只結這個團（null＝整個購物車）
 const checkoutItems = () => { const a = cartItems(); return coGrp===null ? a : a.filter(x=>grpKey(x.p)===coGrp); };
 const orderBal = items => { const x = items.find(i=>balOf(i.p)>0); return x ? balOf(x.p) : 0; };
-const itemsTotal = items => items.reduce((s,x)=>s+x.p.price*x.q,0);
+/* 優惠價：同一商品（款式可合併）買滿 deal_qty 個，每個算 deal_price */
+const hasDeal = p => Number(p.deal_qty)>1 && Number(p.deal_price)>0 && Number(p.deal_price)<p.price;
+const sameQty = (p, items) => items.reduce((s,x)=>s+(x.p.id===p.id?x.q:0),0);
+const unitPrice = (p, items) => hasDeal(p) && sameQty(p,items)>=Number(p.deal_qty) ? Math.round(Number(p.deal_price)) : p.price;
+const itemsTotal = items => items.reduce((s,x)=>s+unitPrice(x.p,items)*x.q,0);
+const dealLine = p => hasDeal(p) ? `<p class="bonus">🏷️ ${Number(p.deal_qty)} 個以上，每個 ${fmt(Math.round(p.deal_price))}</p>` : "";
+function cartPrice(p, items){
+  if(!hasDeal(p)) return fmt(p.price);
+  const need = Number(p.deal_qty)-sameQty(p,items), u = unitPrice(p,items);
+  return u<p.price ? `<s>${fmt(p.price)}</s> ${fmt(u)}　優惠價` : `${fmt(p.price)}　再加 ${need} 個享優惠價`;
+}
 function payText(p){
   const b = balOf(p);
   return b>0 ? `先扣尾款 ${fmt(b)}（到貨時在賣貨便另收）` : "先付全額，運回後再補國際運費";
@@ -1579,7 +1589,7 @@ function renderGrid(){
       ${grp ? "" : payLine(p)}
       ${stockLine}
       ${whenLine}
-      ${bonusLine(p)}
+      ${bonusLine(p)}${dealLine(p)}
       ${wl}
       ${sel}
       <div class="row"><span class="price">${fmt(p.price)}</span><button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入"}</button></div></div></div>
@@ -1753,7 +1763,7 @@ function renderCart(notes){
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b">${box}${items.map(({k,p,opt,q})=>`<div class="line">
       <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
-      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${fmt(p.price)}</span></div>
+      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items)}</span></div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
     <div class="sheet-f">
@@ -1870,7 +1880,7 @@ async function submitOrder(e){
   if(!$("#fAgree").checked){ $("#agreeErr").textContent="請先勾選同意以上事項。"; $("#fAgree").focus(); return; }
   $("#agreeErr").textContent="";
   const sel = checkoutItems();
-  const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:p.price,qty:q}));
+  const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:unitPrice(p,sel),qty:q}));
   if(!items.length){ err.textContent="購物車是空的。"; return; }
   const total = itemsTotal(sel);
   const btn=$("#submitBtn"); btn.disabled=true; btn.textContent="送出中…";
