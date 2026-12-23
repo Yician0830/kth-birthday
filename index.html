@@ -1021,10 +1021,6 @@ body.home :is(#ov,#chips,#stChips,#serTabs,#grpHead,#grid,#empty){display:none!i
 /* ===== 首頁橫幅：自動顯示下一個開賣（或開團中）的團 ===== */
 #hero{display:none;margin:16px 0 0;padding:9px 16px;border-radius:99px;background:var(--lilac-soft);color:var(--accent);font-family:var(--font-serif);font-size:16px;font-weight:700;text-align:center}
 body.home #hero{display:block}
-/* ===== 分類封面統一版型：淡紫底、商品圓形置中、英文小標 ===== */
-#home .hm-cats .cv{position:relative;display:block;aspect-ratio:4/5;border-radius:12px;background:var(--lilac-soft);overflow:hidden;font-style:normal}
-#home .hm-cats .cv :is(img,.hm-no){position:absolute;left:9%;top:16%;width:82%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%!important;border:6px solid #fff;background:#fff;box-sizing:border-box}
-#home .hm-cats .cv small{position:absolute;left:0;right:0;bottom:8%;text-align:center;font-size:12px;font-weight:700;letter-spacing:.28em;color:var(--accent)}
 </style>
 </head>
 <body>
@@ -2749,8 +2745,6 @@ function setHome(on, push){
   if(push) history.pushState(null, "", on ? location.pathname + location.search : "#shop");
   renderHome();
 }
-// 分類封面上的英文小標；沒列到的中文分類顯示 GOODS
-const EN = {"生日周邊":"BIRTHDAY","站姊周邊":"FANSITE","ARIRANG":"ARIRANG","BT21":"BT21"};
 function renderHome(){
   const menu = $("#menu"), home = $("#home"); if(!menu || !home) return;
   const isHome = document.body.classList.contains("home");
@@ -2759,7 +2753,7 @@ function renderHome(){
   menu.innerHTML = `<button type="button" data-cat="" ${isHome?'aria-current="page"':""}>首頁</button>` + cats.map(c=>`<button type="button" data-cat="${esc(c)}" ${c===cur?'aria-current="page"':""}>${esc(c)}</button>`).join("");
   const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
   const live = products.filter(p=>stOf(p)==="開團中"), soon = products.filter(p=>stOf(p)==="即將開賣");
-  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}"><i class="cv">${pic(p)}<small>${esc(EN[c] || (/^[\x20-\x7e]+$/.test(c) ? c : "GOODS"))}</small></i><em class="${st==="開團中"?"on":""}">${st}</em><b>${esc(c)}</b></button>`; }).join("");
+  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${st}</em><b>${esc(c)}</b></button>`; }).join("");
   home.innerHTML = `<div class="hm-cats">${tiles}</div>`;
 }
 (function(){
