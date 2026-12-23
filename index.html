@@ -1509,7 +1509,7 @@ function payLine(p){ if(buyUrl(p)) return `<p class="paytag">現貨：到賣貨�
 function renderOverview(){
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
   const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
-  const el = $("#ov"); el.hidden = !all.length;
+  const el = $("#ov"); el.hidden = all.every(p=>buyUrl(p));   // 現貨不列在開團一覽
   if(!all.length) return;
   const row = (p,sub)=>{
     const k = stOf(p);
@@ -1520,7 +1520,8 @@ function renderOverview(){
   const units = [], seen = {};
   all.forEach(p=>{ const g = grpKey(p); if(!seen[g]){ seen[g] = {g, items:[]}; units.push(seen[g]); } seen[g].items.push(p); });
   // 沒有「全部」：預設選第一個團，點哪個團就只顯示那個團的商品
-  if(!activeGrp || !seen[activeGrp]) activeGrp = units.length ? units[0].g : "";
+  const isStock = u => u.items.every(p=>buyUrl(p));
+  if(!activeGrp || !seen[activeGrp]) activeGrp = (units.find(u=>!isStock(u)) || units[0]).g;
   const grpHtml = u=>{
     const best = u.items.reduce((m,p)=>Math.min(m,rank[stOf(p)]), 9), name = Object.keys(rank).find(k=>rank[k]===best);
     const ends = [...new Set(u.items.filter(p=>stOf(p)==="開團中" && p.end).map(p=>p.end))].sort((a,b)=>a-b);
@@ -1528,7 +1529,7 @@ function renderOverview(){
     return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button></div>`;
   };
   const isClosed = u => u.items.every(p=>stOf(p)==="已截止");
-  const openUnits = units.filter(u=>!isClosed(u)), closedUnits = units.filter(isClosed);
+  const openUnits = units.filter(u=>!isStock(u) && !isClosed(u)), closedUnits = units.filter(u=>!isStock(u) && isClosed(u));
   el.innerHTML =
     (openUnits.length ? `<div class="ov-box"><h2>開團一覽</h2>${openUnits.map(grpHtml).join("")}</div>` : "") +
     (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
@@ -1543,7 +1544,8 @@ function renderSeries(grp){
   if(box.hidden){ box.innerHTML = ""; return; }
   const done = g => products.filter(p=>grpKey(p)===g).every(p=>stOf(p)==="已截止");
   groups.sort((a,b)=>done(a)-done(b));
-  box.innerHTML = `<b>${esc(cat)} 系列</b>` + groups.map(g=>`<button type="button" class="${done(g)?"done":""}" data-ser="${esc(g)}" aria-pressed="${g===grp}">${esc(g)}${done(g)?"（已截止）":""}</button>`).join("");
+  const stock = products.filter(p=>p.category===cat).every(p=>buyUrl(p));
+  box.innerHTML = `<b>${esc(cat)}${stock?"":" 系列"}</b>` + groups.map(g=>`<button type="button" class="${done(g)?"done":""}" data-ser="${esc(g)}" aria-pressed="${g===grp}">${esc(g)}${done(g)?"（已截止）":""}</button>`).join("");
 }
 function renderGrid(){
   renderStatus(); renderOverview(); renderCloseRemind();
@@ -2785,7 +2787,7 @@ function renderHome(){
   menu.innerHTML = `<button type="button" data-cat="" ${isHome?'aria-current="page"':""}>首頁</button>` + cats.map(c=>`<button type="button" data-cat="${esc(c)}" ${c===cur?'aria-current="page"':""}>${esc(c)}</button>`).join("");
   const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
   const live = products.filter(p=>stOf(p)==="開團中"), soon = products.filter(p=>stOf(p)==="即將開賣");
-  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${st}</em><b>${esc(c)}</b></button>`; }).join("");
+  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; const label = st==="開團中" && all.every(x=>buyUrl(x)) ? "現貨" : st; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${label}</em><b>${esc(c)}</b></button>`; }).join("");
   home.innerHTML = `<div class="hm-cats">${tiles}</div>`;
 }
 (function(){
