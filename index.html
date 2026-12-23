@@ -998,6 +998,7 @@ body.home :is(#ov,#chips,#stChips,#serTabs,#grpHead,#grid,#empty){display:none!i
 #home b{margin:10px 0 4px;font-size:15px}
 #home span{font-size:12px;color:var(--muted);margin-bottom:10px}
 .hm-cats b{text-align:center;margin-bottom:10px}
+@media (min-width:761px){.hm-cats{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -2725,7 +2726,7 @@ function setHome(on, push){
 function renderHome(){
   const menu = $("#menu"), home = $("#home"); if(!menu || !home) return;
   const isHome = document.body.classList.contains("home");
-  const cats = [...new Set(products.map(p=>p.category))];
+  const cats = [...new Set(products.filter(p=>stOf(p)!=="已截止").map(p=>p.category))];   // 整個分類都截止就不顯示
   const cur = isHome ? "" : ((products.find(p=>grpKey(p)===activeGrp)||{}).category || "");
   menu.innerHTML = `<button type="button" data-cat="" ${isHome?'aria-current="page"':""}>首頁</button>` + cats.map(c=>`<button type="button" data-cat="${esc(c)}" ${c===cur?'aria-current="page"':""}>${esc(c)}</button>`).join("");
   const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
