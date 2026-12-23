@@ -978,6 +978,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 .tlmore summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);padding:6px 0}
 .tlmore .tl{overflow-x:clip}
 .sheet-b{overflow-x:hidden}
+@media (max-width:420px){.sb-names{font-size:10.5px}}
 </style>
 </head>
 <body>
@@ -2047,11 +2048,11 @@ function etaFromProducts(x){
 }
 /* 送貨進度條：n＝已完成的步驟數（同下方時間軸）；12 月用雪橇，其他月份用包裹 */
 function sleighBar(n){
-  const k = n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
-  const names = ["訂單成立","等待發貨","已到集運","已到台灣"];
+  const k = n>=10 ? 5 : n>=8 ? 4 : n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
+  const names = ["訂單成立","等待發貨","已到集運","已到台灣","已出貨","訂單完成"];
   const src = new Date().getMonth()===11 ? document.querySelector(".sleigh svg") : null;
   const icon = src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
-  return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${names[k]}"><div class="sb-road"><i style="width:${k/3*100}%"></i><span style="--p:${k/3}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
+  return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${names[k]}"><div class="sb-road"><i style="width:${k/5*100}%"></i><span style="--p:${k/5}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
 }
 function orderTimeline(x){
   const pay = String(x.payStatus||""), ship = String(x.shipStatus||""), pro = String(x.procure||"");
@@ -2106,7 +2107,8 @@ function orderTimeline(x){
     etaTxt = x.eta ? "預計 " + (etaMonth(x.eta) || String(x.eta).slice(0,7).replace("-","/")) + " 到貨" : etaFromProducts(x);
   }
   if(etaTxt && cap) cap += "・" + etaTxt;
-  return sleighBar(n) + `${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}<details class="tlmore"><summary>查看詳細步驟</summary><ol class="tl tl8" aria-label="訂單進度">${items}</ol></details>`;
+  if(cur<0) cap = "已領貨・訂單完成 🎉";
+  return sleighBar(n) + `${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}<details class="tlmore"><summary>查看詳細內容</summary><ol class="tl tl8" aria-label="訂單進度">${items}</ol></details>`;
 }
 function dueRow(x){
   const due = isUnpaid(x) ? dueOf(x) : 0;
