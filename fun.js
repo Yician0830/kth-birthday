@@ -107,7 +107,7 @@
   st.textContent += `
 .pop{position:fixed;inset:0;z-index:50;display:flex;overflow:auto;padding:16px;background:rgba(36,26,61,.45)}
 .hero{position:relative;margin:auto;width:100%;max-width:420px;text-align:center;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 40px rgba(36,26,61,.22)}
-.hero-img{position:relative;height:min(34vh,280px);background:var(--lilac-soft)}
+.hero-img{position:relative;height:min(34vh,280px);background:var(--surface)}
 .hero-img{overflow:hidden}
 @media (max-width:640px){.hero-img img:nth-child(n+4){display:none}}
 .hero-img img{position:absolute;top:24px;left:30%;width:40%;height:calc(100% - 48px);object-fit:cover;filter:drop-shadow(0 6px 9px rgba(36,26,61,.3));transform:translateX(var(--x,0)) scale(var(--s,1))}
@@ -122,6 +122,7 @@
 .hero-c b{display:block;font:700 28px/1.2 var(--font-display);color:var(--fg)}
 .hero button{position:relative;z-index:1;align-self:stretch;border:0;cursor:pointer}
 .hero .hero-go{margin-top:20px;background:var(--accent);color:var(--accent-fg);padding:13px;font-weight:700;letter-spacing:.12em}
+html body section.hero .hero-go{background:var(--surface)}
 .hero .hero-skip{align-self:center;margin-top:6px;padding:8px 24px;background:none;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .hero button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){
