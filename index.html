@@ -979,6 +979,25 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 .tlmore .tl{overflow-x:clip}
 .sheet-b{overflow-x:hidden}
 @media (max-width:420px){.sb-names{font-size:10.5px}}
+/* ===== 首頁與分類選單 ===== */
+.menu{display:flex;justify-content:safe center;gap:4px 8px;overflow-x:auto;padding:10px 16px 0;scrollbar-width:none}
+.menu button{flex:none;font:inherit;font-size:15px;cursor:pointer;padding:8px 16px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted)}
+.menu button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+#home{display:none}
+body.home main.wrap{display:block}
+body.home #home{display:block}
+body.home :is(#ov,#chips,#stChips,#serTabs,#grpHead,#grid,#empty){display:none!important}
+#home h2{font-family:var(--font-serif);font-size:20px;margin:28px 0 12px}
+.hm-cats,.hm-items{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.hm-cats{margin-top:18px}
+@media (max-width:760px){.hm-cats,.hm-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#home button{font:inherit;cursor:pointer;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);overflow:hidden;text-align:left;display:flex;flex-direction:column;justify-content:flex-start}
+#home button:hover{border-color:var(--accent)}
+#home img,#home .hm-no{width:100%;aspect-ratio:1;object-fit:cover;background:var(--lilac-soft);display:block}
+#home b,#home span{display:block;padding:0 12px}
+#home b{margin:10px 0 4px;font-size:15px}
+#home span{font-size:12px;color:var(--muted);margin-bottom:10px}
+.hm-cats b{text-align:center;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -989,6 +1008,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 </div>
 <div class="payremind" id="payRemind" role="alert" hidden></div></header>
 
+<nav class="menu" id="menu" aria-label="分類選單"></nav>
 <main class="wrap">
   <div class="closeremind" id="closeRemind" role="status" hidden></div>
   <section class="intro">
@@ -1004,6 +1024,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
   <div class="grphead" id="grpHead" hidden></div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="empty" hidden>目前沒有符合的商品。</p>
+  <section id="home"></section>
   <footer id="foot"></footer>
 </main>
 
@@ -1536,6 +1557,7 @@ function renderGrid(){
   });
   lastStates = products.map(saleState).join();
   fitThumbs(list);
+  if(typeof renderHome==="function") renderHome();
 }
 /* 同一列的圖片區等高：以該列「最高」的圖為準，其餘圖片放大填滿（超出的邊緣裁掉） */
 const _ratio = {};
@@ -2691,6 +2713,50 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
     text.textContent = `距離 ${year} 年還有 ${p(left/3600|0)}:${p((left/60|0)%60)}:${p(left%60)}`;
     setTimeout(count, 500);
   })();
+})();
+</script>
+<script>
+/* ---- 首頁：分類選單＋分類大圖＋開團中／即將開賣商品。網址沒有 #shop 就是首頁 ---- */
+function setHome(on, push){
+  document.body.classList.toggle("home", on);
+  if(push) history.pushState(null, "", on ? location.pathname + location.search : "#shop");
+  renderHome();
+}
+function renderHome(){
+  const menu = $("#menu"), home = $("#home"); if(!menu || !home) return;
+  const isHome = document.body.classList.contains("home");
+  const cats = [...new Set(products.map(p=>p.category))];
+  const cur = isHome ? "" : ((products.find(p=>grpKey(p)===activeGrp)||{}).category || "");
+  menu.innerHTML = `<button type="button" data-cat="" ${isHome?'aria-current="page"':""}>首頁</button>` + cats.map(c=>`<button type="button" data-cat="${esc(c)}" ${c===cur?'aria-current="page"':""}>${esc(c)}</button>`).join("");
+  const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
+  const live = products.filter(p=>stOf(p)==="開團中"), soon = products.filter(p=>stOf(p)==="即將開賣");
+  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); return `<button type="button" data-cat="${esc(c)}">${pic(p)}<b>${esc(c)}</b></button>`; }).join("");
+  const block = (title, list) => list.length ? `<h2>${title}</h2><div class="hm-items">${list.map(p=>`<button type="button" data-item="${esc(p.id)}">${pic(p)}<b>${esc(p.name)}</b><span>${esc(grpKey(p))}・${fmt(p.price)}${stOf(p)==="即將開賣"?`<br>${when(p.start)} 開賣`:""}</span></button>`).join("")}</div>` : "";
+  home.innerHTML = `<div class="hm-cats">${tiles}</div>` + block("開團中", live) + block("即將開賣", soon);
+}
+(function(){
+  const openGroup = g => { activeGrp = g; activeCat = "全部"; activeSt = "全部"; setHome(false, document.body.classList.contains("home")); renderChips(); renderGrid(); };
+  const clearSearch = () => { const i = $("#search"); if(i && i.value){ i.value = ""; searchKw = ""; } };
+  const goHome = () => { clearSearch(); if(!document.body.classList.contains("home")){ setHome(true, true); } renderGrid(); scrollTo(0,0); };
+  document.addEventListener("click", e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    if(b.dataset.cat!==undefined){
+      if(!b.dataset.cat) return goHome();
+      clearSearch();
+      const list = products.filter(p=>p.category===b.dataset.cat);
+      const p = list.find(x=>stOf(x)==="開團中") || list.find(x=>stOf(x)==="即將開賣") || list[0];
+      if(p){ openGroup(grpKey(p)); scrollTo(0,0); }
+    } else if(b.dataset.item!==undefined){
+      const p = products.find(x=>x.id===b.dataset.item); if(!p) return;
+      openGroup(grpKey(p));
+      const c = document.getElementById("card-"+p.id); if(c) c.scrollIntoView({block:"center"});
+    } else if(document.body.classList.contains("home") && (b.dataset.grp!==undefined || b.dataset.go!==undefined)) setHome(false, true);
+  }, true);
+  $("#brand").style.cursor = "pointer";
+  $("#brand").addEventListener("click", goHome);
+  $("#search").addEventListener("input", e=>{ if(e.target.value && document.body.classList.contains("home")) setHome(false, true); });
+  addEventListener("popstate", ()=>{ clearSearch(); setHome(!location.hash, false); renderGrid(); });
+  setHome(!location.hash, false);
 })();
 </script>
 </body>
