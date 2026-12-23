@@ -955,6 +955,26 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 .winter.snowing #ov{padding:18px 4px 0}
 .winter.snowing .ov-box+.ov-box{margin-top:26px}
 .winter.snowing .searchbox{margin-top:22px}
+/* ===== 送貨進度條 ===== */
+.sb{margin:8px 0 6px}
+.sb-road{position:relative;height:6px;margin-top:40px;border-radius:99px;background:var(--line)}
+.sb-road i{display:block;height:100%;border-radius:99px;background:var(--accent);animation:sbfill 1.4s ease-out}
+.sb-road span{position:absolute;bottom:6px;--w:32px;width:var(--w);left:calc((100% - var(--w)) * var(--p));color:var(--accent);animation:sbgo 1.4s ease-out}
+.sb.xs .sb-road span{--w:104px}
+.sb-road span svg{display:block;width:100%;height:auto;overflow:visible}
+.sb-names{display:flex;justify-content:space-between;margin-top:8px;font-size:12px}
+.sb-names b{font-weight:500;color:var(--muted)}
+.sb-names b.on{font-weight:800;color:var(--accent)}
+@keyframes sbfill{from{width:0}}
+@keyframes sbgo{from{left:0}}
+/* 撥雪：程式用遮罩挖掉撥過的地方 */
+.winter.snowing .searchbox::before{-webkit-mask-image:var(--brush,none);mask-image:var(--brush,none)}
+.snowbit{position:fixed;z-index:9;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(95,75,160,.6);pointer-events:none}
+/* 跨年 */
+.ny-pill{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top,0px) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;white-space:nowrap;padding:8px 10px 8px 18px;border-radius:99px;background:var(--accent);color:var(--accent-fg);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.ny-pill button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:2px 6px}
+.ny-fire{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+@media (prefers-reduced-motion:reduce){.sb-road i,.sb-road span{animation:none}}
 </style>
 </head>
 <body>
@@ -2022,6 +2042,14 @@ function etaFromProducts(x){
   });
   return out.slice(0,2).join("、");
 }
+/* 送貨進度條：n＝已完成的步驟數（同下方時間軸）；12 月用雪橇，其他月份用包裹 */
+function sleighBar(n){
+  const k = n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
+  const names = ["訂單成立","等待發貨","已到集運","已到台灣"];
+  const src = new Date().getMonth()===11 ? document.querySelector(".sleigh svg") : null;
+  const icon = src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
+  return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${names[k]}"><div class="sb-road"><i style="width:${k/3*100}%"></i><span style="--p:${k/3}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
+}
 function orderTimeline(x){
   const pay = String(x.payStatus||""), ship = String(x.shipStatus||""), pro = String(x.procure||"");
   if(/取消/.test(pay+ship)) return "";
@@ -2075,7 +2103,7 @@ function orderTimeline(x){
     etaTxt = x.eta ? "預計 " + (etaMonth(x.eta) || String(x.eta).slice(0,7).replace("-","/")) + " 到貨" : etaFromProducts(x);
   }
   if(etaTxt && cap) cap += "・" + etaTxt;
-  return `<ol class="tl tl8" aria-label="訂單進度">${items}</ol>${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}`;
+  return sleighBar(n) + `<ol class="tl tl8" aria-label="訂單進度">${items}</ol>${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}`;
 }
 function dueRow(x){
   const due = isUnpaid(x) ? dueOf(x) : 0;
@@ -2584,5 +2612,81 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 </script>
 <script src="msgbox.js"></script>
 <script src="fun.js"></script>
+<script>
+/* ---- 撥雪互動：滑鼠劃過或手指點搜尋框上的積雪，雪掉下來，約 15 秒積回去 ---- */
+(function(){
+  const box = document.querySelector(".searchbox"); if(!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const N = 40, gone = new Array(N).fill(0); let timer = 0, lastBit = 0;
+  function paint(){
+    const stops = gone.map((g,i)=>`rgba(0,0,0,${(1-g).toFixed(2)}) ${((i+.5)/N*100).toFixed(2)}%`);
+    box.style.setProperty("--brush", `linear-gradient(90deg,${stops.join(",")})`);
+  }
+  function heal(){
+    let any = false;
+    for(let i=0;i<N;i++){ if(gone[i]>0){ gone[i] = Math.max(0, gone[i]-.007); any = true; } }
+    paint(); if(!any){ clearInterval(timer); timer = 0; box.style.removeProperty("--brush"); }
+  }
+  function brush(e){
+    if(!document.documentElement.matches(".winter.snowing")) return;
+    const r = box.getBoundingClientRect();
+    if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top-20 || e.clientY>r.top+10) return;
+    const c = Math.floor((e.clientX-r.left)/r.width*N);
+    const fresh = (gone[c]||0) < .5;
+    for(let d=-1; d<=1; d++){ const i = c+d; if(i>=0 && i<N) gone[i] = Math.max(gone[i], d ? .8 : 1); }
+    paint(); if(!timer) timer = setInterval(heal, 100);
+    if(!fresh || Date.now()-lastBit<60) return; lastBit = Date.now();
+    for(let k=0;k<5;k++){
+      const b = document.createElement("i"); b.className = "snowbit";
+      b.style.left = (e.clientX + (Math.random()-.5)*30)+"px"; b.style.top = (r.top-6)+"px";
+      document.body.append(b);
+      b.animate([{transform:"translate(0,0)",opacity:1},{transform:`translate(${(Math.random()-.5)*30}px,${50+Math.random()*50}px)`,opacity:0}], {duration:700+Math.random()*400, easing:"ease-in"}).onfinish = ()=>b.remove();
+    }
+  }
+  document.addEventListener("pointermove", brush, {passive:true});
+  document.addEventListener("pointerdown", brush, {passive:true});
+})();
+/* ---- 跨年：12/31 18:00 起倒數，1/1 放煙火。預覽：網址加 ?ny=count 或 ?ny=fire ---- */
+(function(){
+  const now = new Date(), demo = new URLSearchParams(location.search).get("ny");
+  const eve = demo==="count" || (!demo && now.getMonth()===11 && now.getDate()===31 && now.getHours()>=18);
+  const day = demo==="fire" || (!demo && now.getMonth()===0 && now.getDate()===1);
+  if(!eve && !day) return;
+  const year = now.getMonth()===0 ? now.getFullYear() : now.getFullYear()+1;
+  const pill = document.createElement("div"); pill.className = "ny-pill";
+  pill.innerHTML = '<span></span><button type="button" aria-label="關閉">✕</button>';
+  const text = pill.firstChild; pill.lastChild.onclick = ()=>pill.remove();
+  document.body.append(pill);
+  function fire(){
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = document.createElement("canvas"); cv.className = "ny-fire"; cv.setAttribute("aria-hidden","true");
+    const W = cv.width = innerWidth, H = cv.height = innerHeight, ctx = cv.getContext("2d");
+    document.body.append(cv);
+    const colors = ["#8257d9","#b9a2f4","#e0a83a","#d9577a"], t0 = performance.now();
+    let dots = [], next = 0, last = t0;
+    (function tick(t){
+      const dt = Math.min(.05, Math.max(0, (t-last)/1000)); last = t;
+      if(t-t0<6000 && t>=next){
+        next = t+450;
+        const x = W*(.15+Math.random()*.7), y = H*(.15+Math.random()*.35), c = colors[Math.random()*colors.length|0];
+        for(let i=0;i<46;i++){ const a = i/46*6.283, v = 70+Math.random()*120; dots.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,c}); }
+      }
+      ctx.clearRect(0,0,W,H);
+      dots = dots.filter(d=>(d.life -= dt*.7) > 0);
+      for(const d of dots){ d.vy += 60*dt; d.x += d.vx*dt; d.y += d.vy*dt; ctx.globalAlpha = d.life; ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x,d.y,2.6,0,6.283); ctx.fill(); }
+      if(t-t0<6000 || dots.length) requestAnimationFrame(tick); else cv.remove();
+    })(t0);
+  }
+  const hello = ()=>{ text.textContent = `🎆 ${year} 新年快樂！`; fire(); };
+  if(day){ hello(); return; }
+  const end = demo ? Date.now()+10000 : new Date(year,0,1).getTime();
+  (function count(){
+    const left = Math.ceil((end-Date.now())/1000);
+    if(left<=0){ if(!pill.isConnected) document.body.append(pill); hello(); return; }
+    const p = n => String(n).padStart(2,"0");
+    text.textContent = `距離 ${year} 年還有 ${p(left/3600|0)}:${p((left/60|0)%60)}:${p(left%60)}`;
+    setTimeout(count, 500);
+  })();
+})();
+</script>
 </body>
 </html>
