@@ -430,7 +430,7 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .thumb .slides{position:absolute;inset:0;width:100%;height:100%}
 .thumb .slides img{position:static;flex:none;width:100%;height:100%;object-fit:contain}
-/* ===== 質感 v3：沉穩配色、畫框感商品圖、精簡邊框；聖誕節裝飾（只在 12/1～1/2 自動出現） ===== */
+/* ===== 質感 v3：沉穩配色、畫框感商品圖、精簡邊框；聖誕節裝飾（只在 12/1～12/25 自動出現） ===== */
 :root{
   --bg:#f7f5fa; --fg:#241a3d; --muted:#6c6283; --line:#e6e0ef; --lilac:#d3c6ee; --lilac-soft:#f0ebf8;
   --berry:#b3263e;
@@ -468,6 +468,13 @@ body::before{background:color-mix(in srgb,var(--bg) 92%,transparent)}
 /* 目前這個團的標題 */
 .grphead{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;flex-wrap:wrap;margin:22px 0 0;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .grphead[hidden]{display:none}
+/* 系列分頁：同一個 category 有兩個以上的團時，右側上方可切換 */
+.sertabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.sertabs[hidden]{display:none}
+.sertabs b{margin-right:4px;font-size:15px;color:var(--accent)}
+.sertabs button{font:inherit;font-size:14px;cursor:pointer;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg)}
+.sertabs button.done{color:var(--muted)}
+.sertabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:700}
 .grphead h2{margin:0;font-family:var(--font-serif);font-size:clamp(22px,4.6vw,30px);font-weight:700;line-height:1.25;letter-spacing:.02em}
 .grphead p{margin:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .grphead .dl{color:var(--warn);font-weight:700;margin-left:12px}
@@ -940,6 +947,14 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 .add:disabled{border:1px solid transparent}  /* 和「加入」按鈕同高 */
 /* 手機版：團標題下方的說明字小一點 */
 @media (max-width:520px){ .grphead .paynote{font-size:11.5px;line-height:1.5;margin-top:4px} .grphead .paynote b{margin-right:6px} }
+/* ===== 積雪：開團一覽與搜尋框上緣，隨飄雪時間慢慢變厚（--snow 由程式設定 0～1） ===== */
+.winter .ov-box,.winter .searchbox{position:relative}
+.winter.snowing .ov-box::before,.winter.snowing .searchbox::before{content:"";position:absolute;left:-3px;right:-3px;top:-18px;height:30px;pointer-events:none;z-index:2;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%2030%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2021C0%2012%2014%209%2030%2011C48%203%2078%202%20100%209C122%204%20140%208%20158%2010C182%201%20222%200%20244%208C268%205%20286%203%20308%209C332%202%20366%204%20380%2011C392%2010%20400%2013%20400%2021C392%2023%20384%2019%20374%2020C368%2021%20368%2027%20361%2027C354%2027%20355%2020%20346%2019C318%2017%20300%2022%20270%2020C258%2019%20258%2025%20250%2025C242%2025%20243%2019%20232%2019C200%2017%20176%2022%20140%2020C128%2019%20128%2029%20119%2029C110%2029%20112%2020%20100%2019C76%2017%2060%2022%2040%2020C32%2019%2032%2025%2025%2025C18%2025%2018%2019%2012%2020C8%2021%203%2023%200%2021Z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 2px 2px rgba(95,75,160,.38));
+  transform-origin:50% 18px;transform:scaleY(var(--snow,.15));transition:transform 1s linear}
+.winter.snowing #ov{padding-top:18px}
+.winter.snowing .ov-box+.ov-box{margin-top:26px}
+.winter.snowing .searchbox{margin-top:22px}
 </style>
 </head>
 <body>
@@ -961,6 +976,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
   <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
+  <div class="sertabs" id="serTabs" hidden></div>
   <div class="grphead" id="grpHead" hidden></div>
   <div class="grid" id="grid"></div>
   <p class="empty" id="empty" hidden>目前沒有符合的商品。</p>
@@ -981,7 +997,7 @@ const CONFIG = {
   // Apps Script 部署成網頁應用程式後的網址（結尾是 /exec）
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
-  XMAS: "auto",                  // 聖誕節裝飾（飄雪、聖誕帽、燈串）："auto"＝12/1～1/2 自動出現；"on"＝一直開；"off"＝關閉
+  XMAS: "auto",                  // 聖誕節裝飾（飄雪、聖誕帽、燈串）："auto"＝12/1～12/25 自動出現；"on"＝一直開；"off"＝關閉
   BALANCE: 20,                   // 預設先扣的尾款（元）；試算表 balance 欄可每個團各自設定（填 0＝這個團先匯全額）
   FULLPAY_NOTE: "這個團需先全額匯款，商品運回後再補國際運費，屆時會另外通知你到賣貨便下單支付。",   // 先匯全額的團，顯示在結帳與下單完成畫面（請與 Apps Script 一致）
   SHOW_STOCK: false,             // 是否顯示剩餘數量：false＝不顯示（只顯示「售完」）；true＝庫存剩 LOW_STOCK 以下時顯示「只剩 N 個」
@@ -1419,6 +1435,18 @@ function renderOverview(){
     (openUnits.length ? `<div class="ov-box"><h2>開團一覽</h2>${openUnits.map(grpHtml).join("")}</div>` : "") +
     (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
 }
+/* 系列＝試算表 category 欄；已截止的團排最後。左側開團一覽不受影響 */
+function renderSeries(grp){
+  const box = $("#serTabs"); if(!box) return;
+  const cur = grp ? products.find(p=>grpKey(p)===grp) : null;
+  const cat = cur ? cur.category : "";
+  const groups = cat && cat!=="其他" ? [...new Set(products.filter(p=>p.category===cat).map(grpKey))] : [];
+  box.hidden = groups.length<2;
+  if(box.hidden){ box.innerHTML = ""; return; }
+  const done = g => products.filter(p=>grpKey(p)===g).every(p=>stOf(p)==="已截止");
+  groups.sort((a,b)=>done(a)-done(b));
+  box.innerHTML = `<b>${esc(cat)} 系列</b>` + groups.map(g=>`<button type="button" class="${done(g)?"done":""}" data-ser="${esc(g)}" aria-pressed="${g===grp}">${esc(g)}${done(g)?"（已截止）":""}</button>`).join("");
+}
 function renderGrid(){
   renderStatus(); renderOverview(); renderCloseRemind();
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
@@ -1431,6 +1459,7 @@ function renderGrid(){
     .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
   $("#grid").classList.toggle("few", list.length<=2);
+  renderSeries(grp);
   const gh = $("#grpHead");
   // 選了某一個團時：匯款方式、截止時間寫在團標題一次就好，卡片上不再重複
   const gl = grp ? products.filter(p=>grpKey(p)===grp) : [];
@@ -2350,6 +2379,7 @@ function renderGrab(p, opt){
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const t = e.target.closest("button"); if(!t) return;
+  if(t.dataset.ser!==undefined){ activeGrp = t.dataset.ser; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); return; }
   if(t.dataset.grp!==undefined){ activeGrp = t.dataset.grp; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); if(innerWidth<900) $("#grid").scrollIntoView({behavior:"smooth",block:"start"}); return; }
   const go = t.closest && t.closest("[data-go]");
   if(go){ activeGrp=""; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); const c=document.getElementById("card-"+go.dataset.go); if(c){ c.scrollIntoView({behavior:"smooth",block:"center"}); c.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1500}); } return; }
@@ -2476,9 +2506,11 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   const mode = CONFIG.XMAS || "auto", now = new Date(), mo = now.getMonth()+1, d = now.getDate();
   // 生日版：每年 12/26～12/31 自動取代聖誕版；網址加 ?bday 可提前預覽
   const bday = (mo===12 && d>=26) || new URLSearchParams(location.search).has("bday");
-  const xmas = !bday && (mode==="on" || (mode==="auto" && (mo===12 || (mo===1 && d<=2))));
-  if(!bday && !xmas) return;
-  document.documentElement.classList.add(bday ? "bday" : "xmas");
+  const xmas = !bday && (mode==="on" || (mode==="auto" && mo===12));
+  const winter = mo===12 || mo<=2;                 // 積雪：冬天限定（12 月～2 月底）
+  if(winter) document.documentElement.classList.add("winter");
+  if(!bday && !xmas && !winter) return;
+  if(bday || xmas) document.documentElement.classList.add(bday ? "bday" : "xmas");
   // 聖誕期間：購物車圖示換成禮物盒
   const hs = document.querySelector("#openCart svg"); if(hs && xmas) hs.innerHTML = GIFT_ICON;
   // 首頁：聖誕老人雪橇（純裝飾；樣式在 CSS 的 .sleigh）
@@ -2526,6 +2558,14 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   document.addEventListener("visibilitychange", ()=>{ document.hidden ? stop() : (enabled && start()); });
   addEventListener("resize", size);
   size(); apply();
+  if(!winter) return;
+  /* 積雪：飄雪開著且頁面看得到時才累積，約 2 分鐘積滿；同一分頁重新整理會保留 */
+  const SNOW_FULL = 120, root = document.documentElement;
+  let sec = 0; try{ sec = Number(sessionStorage.getItem("shop_pile"))||0; }catch(e){}
+  const pile = ()=>{ root.classList.toggle("snowing", enabled); root.style.setProperty("--snow", (.15 + .85*Math.min(1, sec/SNOW_FULL)).toFixed(3)); };
+  setInterval(()=>{ if(!enabled || document.hidden || sec>=SNOW_FULL) return; sec++; try{ sessionStorage.setItem("shop_pile", sec); }catch(e){} pile(); }, 1000);
+  btn.addEventListener("click", pile);
+  pile();
 })();
 </script>
   <script>
