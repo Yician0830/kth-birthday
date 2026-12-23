@@ -999,6 +999,9 @@ body.home :is(#ov,#chips,#stChips,#serTabs,#grpHead,#grid,#empty){display:none!i
 #home span{font-size:12px;color:var(--muted);margin-bottom:10px}
 .hm-cats b{text-align:center;margin-bottom:10px}
 @media (min-width:761px){.hm-cats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#home button{position:relative}
+#home em{position:absolute;top:10px;left:10px;font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:6px;background:var(--surface);color:var(--accent);border:1px solid var(--accent)}
+#home em.on{background:var(--accent);color:var(--accent-fg)}
 </style>
 </head>
 <body>
@@ -2726,14 +2729,13 @@ function setHome(on, push){
 function renderHome(){
   const menu = $("#menu"), home = $("#home"); if(!menu || !home) return;
   const isHome = document.body.classList.contains("home");
-  const cats = [...new Set(products.filter(p=>stOf(p)!=="已截止").map(p=>p.category))];   // 整個分類都截止就不顯示
+  const cats = [...new Set(products.map(p=>p.category))];   // 商品全部 OFF 的分類不會讀進來，自然不顯示
   const cur = isHome ? "" : ((products.find(p=>grpKey(p)===activeGrp)||{}).category || "");
   menu.innerHTML = `<button type="button" data-cat="" ${isHome?'aria-current="page"':""}>首頁</button>` + cats.map(c=>`<button type="button" data-cat="${esc(c)}" ${c===cur?'aria-current="page"':""}>${esc(c)}</button>`).join("");
   const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
   const live = products.filter(p=>stOf(p)==="開團中"), soon = products.filter(p=>stOf(p)==="即將開賣");
-  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); return `<button type="button" data-cat="${esc(c)}">${pic(p)}<b>${esc(c)}</b></button>`; }).join("");
-  const block = (title, list) => list.length ? `<h2>${title}</h2><div class="hm-items">${list.map(p=>`<button type="button" data-item="${esc(p.id)}">${pic(p)}<b>${esc(p.name)}</b><span>${esc(grpKey(p))}・${fmt(p.price)}${stOf(p)==="即將開賣"?`<br>${when(p.start)} 開賣`:""}</span></button>`).join("")}</div>` : "";
-  home.innerHTML = `<div class="hm-cats">${tiles}</div>` + block("開團中", live) + block("即將開賣", soon);
+  const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; return `<button type="button" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${st}</em><b>${esc(c)}</b></button>`; }).join("");
+  home.innerHTML = `<div class="hm-cats">${tiles}</div>`;
 }
 (function(){
   const openGroup = g => { activeGrp = g; activeCat = "全部"; activeSt = "全部"; setHome(false, document.body.classList.contains("home")); renderChips(); renderGrid(); };
