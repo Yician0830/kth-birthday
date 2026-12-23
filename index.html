@@ -1028,6 +1028,11 @@ body.home #hero{display:block}
 @media (max-width:760px){#home .hm-cats button{width:calc((100% - 12px)/2)}}
 /* 按鈕統一直角 */
 button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,textarea,.cart-btn .n{border-radius:0!important}
+/* 上方選單：文字分頁＋底線 */
+.menu{gap:4px 28px;padding-top:8px}
+.menu button,.menu button[aria-current="page"]{background:none;border:0;border-bottom:2px solid transparent;padding:10px 4px;color:var(--muted)}
+.menu button:hover{color:var(--accent)}
+.menu button[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
 </style>
 </head>
 <body>
