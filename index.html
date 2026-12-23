@@ -303,13 +303,13 @@ footer{padding-top:48px}
   header.top{margin:0 calc(-1 * max(24px,env(safe-area-inset-left,0px)));padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
   .wrap,.bar,.payremind{max-width:none}
   main.wrap{display:grid;grid-template-columns:minmax(0,1fr);column-gap:24px;align-items:start}
-  main.wrap:has(#ov:not([hidden])){grid-template-columns:300px minmax(0,1fr)}
+  main.wrap:has(#ov:not([hidden])){grid-template-columns:360px minmax(0,1fr)}
   main.wrap>*{grid-column:1}
   main.wrap:has(#ov:not([hidden]))>*{grid-column:2}
   main.wrap:has(#ov:not([hidden]))>#ov{
     grid-column:1;grid-row:1 / span 10;margin:16px 0 0;
     position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);
-    max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    max-height:calc(100dvh - 96px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
   .intro{padding:16px 0 0}
   .intro:not(:has(:not([hidden]))){display:none}
   .chips{padding-top:16px}
@@ -952,7 +952,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 .winter.snowing .ov-box::before,.winter.snowing .searchbox::before{content:"";position:absolute;left:-3px;right:-3px;top:-18px;height:30px;pointer-events:none;z-index:2;
   background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%2030%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2021C0%2012%2014%209%2030%2011C48%203%2078%202%20100%209C122%204%20140%208%20158%2010C182%201%20222%200%20244%208C268%205%20286%203%20308%209C332%202%20366%204%20380%2011C392%2010%20400%2013%20400%2021C392%2023%20384%2019%20374%2020C368%2021%20368%2027%20361%2027C354%2027%20355%2020%20346%2019C318%2017%20300%2022%20270%2020C258%2019%20258%2025%20250%2025C242%2025%20243%2019%20232%2019C200%2017%20176%2022%20140%2020C128%2019%20128%2029%20119%2029C110%2029%20112%2020%20100%2019C76%2017%2060%2022%2040%2020C32%2019%2032%2025%2025%2025C18%2025%2018%2019%2012%2020C8%2021%203%2023%200%2021Z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 2px 2px rgba(95,75,160,.38));
   transform-origin:50% 18px;transform:scaleY(var(--snow,.15));transition:transform 1s linear}
-.winter.snowing #ov{padding-top:18px}
+.winter.snowing #ov{padding:18px 4px 0}
 .winter.snowing .ov-box+.ov-box{margin-top:26px}
 .winter.snowing .searchbox{margin-top:22px}
 </style>
