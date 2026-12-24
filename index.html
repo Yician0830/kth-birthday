@@ -2316,6 +2316,16 @@ function arrivalLine(x){
   const txt = [eta, st].filter(Boolean).join("・");
   return txt ? `<span class="mg-ar${warn?" warn":""}">${txt}</span>` : "";
 }
+// 這筆訂單屬於哪些團：用商品名稱對應；對不到就用訂單分頁的團名（舊的「訂單」分頁沒有團名）
+function teamsOf(x){
+  const pool = (Array.isArray(x.items) && x.items.length ? x.items.map(i=>String(i.text||"")) : String(x.detail||"").split("\n")).filter(t=>t.trim());
+  const norm = g => String(g).replace(/[\[\]*?:\/\\]/g,"-");
+  return [...new Set(pool.map(t=>{
+    let best = null;
+    products.forEach(p=>{ const n = String(p.name||""); if(n && (t.startsWith(n+" x") || t.startsWith(n+"｜")) && (!best || n.length>best.name.length)) best = p; });
+    return best ? norm(grpKey(best)) : (x.group ? norm(x.group) : "?"+x.orderNo);
+  }))];
+}
 function mergeBox(o, email){
   if(!email) return "";   // 沒有信箱可驗證就不開放申請
   const all = allOrdersOf(o), nosAll = new Set(all.map(x=>x.orderNo));
@@ -2325,14 +2335,21 @@ function mergeBox(o, email){
   const reqs = mergeReqsOf(o);
   const locked = new Set(); reqs.forEach(r=>{ if(!/無法|取消/.test(r.status)) r.nos.forEach(n=>locked.add(n)); });
   const free = canMerge.filter(x=>!locked.has(x.orderNo));
+  const mixed = new Set(free.flatMap(teamsOf)).size>1;   // 有不同團的訂單才需要申請
+  // 同一團的訂單：自動合併，只要提醒備註欄怎麼填
+  const byTeam = {};
+  free.filter(x=>/已付款/.test(String(x.payStatus||"")) && !/待出貨/.test(String(x.shipStatus||""))).forEach(x=>{
+    const t = teamsOf(x); if(t.length===1) (byTeam[t[0]] = byTeam[t[0]] || []).push(x.orderNo);
+  });
+  const auto = Object.values(byTeam).filter(a=>a.length>1).map(a=>`<p class="hint" style="margin:0">同一團的訂單會自動合併出貨：<b>${esc(a.join("、"))}</b>。到賣貨便下一張訂單即可，備註欄請填寫這些訂單編號。</p>`).join("");
   const reqHtml = reqs.length ? `<div class="mg-req">${reqs.map(r=>`<div>已申請：${esc(r.nos.join("、"))}　<b>${esc(r.status)}</b>${/審核中/.test(r.status) ? `　<button type="button" class="mg-undo" data-act="mergecancel" data-nos="${esc(r.nos.join("、"))}">撤回申請</button>` : ""}${(/無法/.test(r.status) && r.reason) ? `<br><span class="hint">原因：${esc(r.reason)}。請各自到賣貨便下單。</span>` : ""}</div>`).join("")}</div>` : "";
-  const form = free.length>=2 ? `<p class="hint">不同團的商品如果預計到貨日期相差在 2 個月內，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們在 3 天內確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
+  const form = (free.length>=2 && mixed) ? `<p class="hint">不同團的商品如果預計到貨日期相差在 2 個月內，可以勾選要一起出貨的訂單（至少 2 筆）。送出後由我們在 3 天內確認；通過後，到貨時只要到賣貨便下一張訂單、備註欄填寫這些訂單編號，我們會一起出貨。無法合併時會另行通知。</p>
       <div>${free.map(x=>`<label class="mg-row"><input type="checkbox" class="mg-ck" value="${esc(x.orderNo)}"><span class="mg-no">${esc(x.orderNo)}</span>${x.group?`<span class="mg-gr">${esc(x.group)}</span>`:""}${pill(x.shipStatus)}${arrivalLine(x)}</label>`).join("")}</div>
       <textarea id="mgNote" rows="2" maxlength="200" placeholder="備註（選填）"></textarea>
       <p class="err" id="mgErr" role="alert"></p>
       <button class="btn" type="button" id="mgBtn" data-act="mergeship">送出合併出貨申請</button>` : "";
-  if(!reqHtml && !form) return "";
-  return `<div class="mergebox"><p class="mg-t">合併出貨申請</p>${reqHtml}${form}</div>`;
+  if(!reqHtml && !form && !auto) return "";
+  return `<div class="mergebox"><p class="mg-t">${reqHtml||form ? "合併出貨申請" : "合併出貨"}</p>${auto}${reqHtml}${form}</div>`;
 }
 const MERGE_GAP_DAYS = 62;   // 預計到貨日期相差超過約 2 個月的訂單不能合併（要和後端 MERGE_MAX_GAP_DAYS 一致）
 function mgValidate(){
