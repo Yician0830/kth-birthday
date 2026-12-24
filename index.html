@@ -701,6 +701,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .desc,.dr{font-size:var(--fs-body)}
 .dr b,.cat,.hint,.tl8 li span,.qmeta{font-size:var(--fs-small)}
 .pay.memo{font-size:var(--fs-small);line-height:1.6;padding:12px}
+.btn.sm{font-size:13px;padding:8px 12px}
 .tl8 li span{color:var(--muted)}
 #grid{gap:var(--sp-3)}
 /* 聯絡按鈕縮小：一行顯示（圖示＋帳號），平台名稱留給螢幕閱讀器 */
@@ -2253,8 +2254,8 @@ function sellerBox(o, nos, nl){
   const lead = o.early ? "已開放提早下單：商品目前尚未到貨，請點選連結選擇當初購買的商品下單。已經下單過的不用再下單。" : partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
   const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(nos[0]||o.orderNo)+"。";
   return `<div class="pay memo" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
-    + (nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
-    + urls.map((u,i)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${urls.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("");
+    + (nos.length>1 ? `<button class="btn ghost sm" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
+    + urls.map((u,i)=>`<a class="btn sm" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${urls.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("");
 }
 function orderBlocks(o){
   const list = Array.isArray(o.orders) ? o.orders.slice() : [];
