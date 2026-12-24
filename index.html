@@ -117,6 +117,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill.warn{color:var(--warn)}
 .pill.bad{color:var(--danger)}
 .pill.mute{color:var(--muted)}
+.pill.brown{color:#8a5a3b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.brown{color:#d2a679}}
+:root[data-theme="dark"] .pill.brown{color:#d2a679}
 .pill.issue{color:var(--danger);font-weight:900;border-width:2px;background:color-mix(in srgb,var(--danger) 10%,var(--surface));text-align:right}
 .wl{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:8px 12px;border:1.5px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);font-size:14px;font-weight:700;line-height:1.2}
 .wl svg{width:16px;height:16px;flex:none}
@@ -130,7 +133,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .snote{flex:none;margin-top:8px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:10px;background:color-mix(in srgb,var(--warn) 8%,var(--surface));text-align:left}
 .snote-h{display:flex;align-items:center;gap:6px;color:var(--warn);font-size:13px;font-weight:700;margin:0 0 4px}
 .snote-h svg{width:16px;height:16px;flex:none}
-.snote-t{margin:0;font-size:15px;font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
+.snote-t{margin:0;font-size:12px;font-weight:500;white-space:pre-line;overflow-wrap:anywhere}
 .empty{padding:48px 0;text-align:center;color:var(--muted)}
 
 /* cart sheet */
@@ -2085,7 +2088,7 @@ async function doLookup(e){
 function pill(t){
   const v = String(t||"—");
   // 灰色：已取消；橘色：待取貨；紅色：需要買家處理；綠色：已付款、已出貨等完成狀態；其餘用橘色
-  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已下單|已退款/.test(v) ? "ok" : "warn";
+  const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /已下單待出貨/.test(v) ? "brown" : /待出貨/.test(v) ? "bad" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已領貨|已取貨|已下單|已退款/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
 }
 function mergeOrders(o, email){ // 查詢成功時，把伺服器回傳的同信箱訂單併入這個瀏覽器的紀錄（換手機也能找回其他筆）
@@ -2444,8 +2447,8 @@ function showOrder(o, email){
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
       ${((Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo)) ? "" : failBox(o)}
-      ${noteBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
+      ${noteBox(o)}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${payReportBox(o, email)}
       ${mergeNotice(o, email)}
