@@ -2231,7 +2231,9 @@ function itemsHtml(x){
   if(!Array.isArray(x.items) || !x.items.length) return `<p class="desc">${esc(x.detail)}</p>`;
   return `<div style="display:flex;flex-direction:column;gap:8px">` + x.items.map(it=>{
     const ok = it.state==="notified";
-    const tag = ok
+    const tag = it.state==="early"
+      ? (it.url ? `<a class="pill warn" href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">提早下單</a>` : `<span class="pill warn" style="white-space:nowrap">已開放提早下單</span>`)
+      : ok
       ? (it.url ? `<a class="pill warn" href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;white-space:nowrap">已到貨・前往下單</a>` : `<span class="pill warn" style="white-space:nowrap">已到貨</span>`)
       : `<span class="pill mute" style="white-space:nowrap">尚未到貨</span>`;
     return `<div class="sum" style="align-items:flex-start;gap:10px"><span class="desc" style="color:var(--fg)">${esc(it.text)}</span>${tag}</div>`;
@@ -2242,7 +2244,7 @@ function sellerBox(o, nos, nl){
   const urls = (Array.isArray(o.sellerUrls) && o.sellerUrls.length) ? o.sellerUrls : (o.sellerUrl ? [o.sellerUrl] : []);
   if(!urls.length) return "";
   const partial = (o.items&&o.items.length) || /部分/.test(String(o.shipStatus||"")) || (Array.isArray(o.orders) && o.orders.some(x=>x.items&&x.items.length));
-  const lead = partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
+  const lead = o.early ? "已開放提早下單：商品目前尚未到貨，請點選連結選擇當初購買的商品下單。已經下單過的不用再下單。" : partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
   const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。";
   return `<div class="pay" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
     + (nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
