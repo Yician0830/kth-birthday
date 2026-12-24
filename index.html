@@ -1972,7 +1972,7 @@ const CONFIG_FAQ = [
   {q:"商品到貨後，賣貨便要怎麼下單？", a:`商品運回台灣後，會寄信通知你到賣貨便下單取貨。\n下單時備註欄請填寫你的訂單編號，收件姓名需與訂購人姓名相同。`},
   {q:"買了不同團的商品，可以一起寄嗎？", a:`可以申請合併出貨：在「查詢訂單」勾選 2 筆以上訂單。\n只有預計到貨日期相差在 2 個月內的訂單可以合併，我們會在 3 天內確認並寄信通知。\n已經到賣貨便下單的商品，無法再合併。`},
   {q:"沒有收到確認信怎麼辦？", a:`請先檢查垃圾郵件。\n如果還是沒有，可能是信箱填錯，請用頁面下方的聯絡方式告訴我你的姓名與下單時間。`},
-  {q:"訂單編號不見了，怎麼查訂單？", a:`到右上角「查詢訂單」，用訂單編號加信箱查詢；如果沒有編號，也可以用訂購人姓名加信箱查詢。\n同一個瀏覽器下過的訂單，也會自動出現在查詢頁。`},
+  {q:"訂單編號不見了，怎麼查訂單？", a:`到右上角「查詢訂單」，用訂單編號加信箱查詢；如果沒有編號，也可以用訂購人姓名或 IG／Threads 帳號查詢（下單時有填信箱的要一起填）。\n同一個瀏覽器下過的訂單，也會自動出現在查詢頁。`},
   {q:"收到的商品有瑕疵或寄錯怎麼辦？", a:`收到商品請全程錄影開箱（含外包裝與出貨標籤）。\n發現瑕疵、缺件或寄錯，請在收到後 7 天內，附上開箱影片和照片聯絡我。沒有開箱影片或超過 7 天，恐無法協助處理。`}
 ];
 const CONFIG_TERMS = [
@@ -2037,15 +2037,15 @@ function renderLookup(msg){
     <form id="lookForm" style="display:flex;flex-direction:column;min-height:0;flex:1" novalidate>
       <div class="sheet-b">
         ${hist}
-        <div class="lmodes" role="tablist"><button type="button" class="lmode on" data-lm="no">訂單編號＋信箱</button><button type="button" class="lmode" data-lm="who">沒有編號？用姓名＋信箱</button></div>
+        <div class="lmodes" role="tablist"><button type="button" class="lmode on" data-lm="no">訂單編號＋信箱</button><button type="button" class="lmode" data-lm="who">沒有編號？用姓名或 IG</button></div>
         <div id="lmNo">
           <div class="f"><label for="lNo">訂單編號</label><input id="lNo" value="${esc(last.no||"")}" placeholder="TAEBDAY-XXXXXX" autocapitalize="characters" autocomplete="off"></div>
           <div class="f"><label for="lEmail">下單時填寫的信箱</label><input id="lEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
         </div>
         <div id="lmWho" hidden>
-          <div class="f"><label for="lName">訂購人姓名</label><input id="lName" autocomplete="off" maxlength="40" placeholder="下單時填的姓名"></div>
+          <div class="f"><label for="lName">姓名或 IG／Threads</label><input id="lName" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="下單時填的姓名，或你的帳號"></div>
           <div class="f"><label for="lWEmail">下單時填寫的信箱</label><input id="lWEmail" type="email" inputmode="email" value="${esc(last.email||"")}"></div>
-          <p class="hint">姓名和信箱都要填寫，要和下單時填的一樣。</p>
+          <p class="hint">姓名或 IG 填一種就可以。下單時有填信箱的要一起填；私訊下單、沒有留信箱的可以空著。</p>
         </div>
         <p class="err" id="lErr" role="alert">${esc(msg||"")}</p>
         ${contactHint()}
@@ -2076,16 +2076,16 @@ async function doLookup(e){
   e.preventDefault();
   const who = !$("#lmWho").hidden, err = $("#lErr");
   const no = $("#lNo").value.trim(), email = (who ? $("#lWEmail") : $("#lEmail")).value.trim();
-  const name = $("#lName").value.trim(), ig = "";
-  if(who){ if(!name || !email){ err.textContent = "請填寫訂購人姓名和下單時的信箱。"; return; } }
+  const name = $("#lName").value.trim();
+  if(who){ if(!name){ err.textContent = "請填寫姓名或 IG／Threads。"; return; } }
   else if(!no || !email){ err.textContent = "請輸入訂單編號和信箱。"; return; }
   if(!CONFIG.ORDER_API_URL){ err.textContent = "尚未設定 ORDER_API_URL。"; return; }
   const b = $("#lBtn"); b.disabled = true; b.textContent = "查詢中…"; err.textContent = "";
   try{
-    const body = who ? {action:"lookup", name, ig, email} : {action:"lookup", orderNo:no, email};
-    const r = await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)});
-    const j = await r.json();
-    if(!j.ok) throw new Error(j.error || (who ? "找不到符合的訂單，請確認姓名和信箱是否與下單時相同" : "查詢失敗"));
+    const ask = async body => (await fetch(CONFIG.ORDER_API_URL, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body)})).json();
+    const j = await ask(who ? {action:"lookup", name, email} : {action:"lookup", orderNo:no, email});
+    if(!j.ok) throw new Error(j.error || "查詢失敗");
+    if(!email){ showOrder(j.order, ""); return; }   // 沒有信箱的訂單：不記在這個瀏覽器
     mergeOrders(j.order, email);
     try{ if(j.order && j.order.orderNo) localStorage.setItem("shop_last", JSON.stringify({no:j.order.orderNo, email})); }catch(e){}   // 記住最近一次查詢的訂單
     noteDue(j.order, email);
@@ -2216,7 +2216,7 @@ function dueRow(x){
 }
 // 賣家在試算表「賣家備註」欄寫的內容
 function noteBox(x){
-  let ex = x.trackNo ? `<div class="trk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><div><span>寄件編號</span><b>${esc(x.trackNo)}</b></div><button type="button" class="cpbtn" data-copy="trk" data-trk="${esc(x.trackNo)}" aria-label="複製寄件編號">複製</button></div><a class="btn ghost sm trk-go" data-copy="trk" data-trk="${esc(x.trackNo)}" href="https://eservice.7-11.com.tw/e-tracking/search.aspx" target="_blank" rel="noopener">查詢貨態（自動複製編號）</a>` : "";
+  let ex = x.trackNo ? `<div class="trk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><div><span>寄件編號</span><b>${esc(x.trackNo)}</b></div><button type="button" class="cpbtn" data-copy="trk" data-trk="${esc(x.trackNo)}" aria-label="複製寄件編號">複製</button></div><a class="btn ghost sm trk-go" data-copy="trk" data-trk="${esc(x.trackNo)}" href="https://eservice.7-11.com.tw/e-tracking/search.aspx" target="_blank" rel="noopener">查詢貨態（編號已複製，到查詢頁貼上）</a>` : "";
   if(/已出貨|已寄出/.test(String(x.shipStatus||"")) && !/取消|已取貨|已領貨|已完成/.test(String(x.payStatus||"")+String(x.shipStatus||""))) ex += `<p class="trk-tip">📦 收到簡訊後，麻煩記得前往超商領取包裹</p>`;
   if(x.refundStatus && !(Array.isArray(x.failed) && x.failed.length)) ex += `<div class="sum"><span>退款 ${fmt(x.refundAmt||0)}</span>${pill(x.refundStatus)}</div>`;
   if(!x.sellerNote) return ex;
@@ -2560,7 +2560,7 @@ document.addEventListener("click", e=>{
   if(a==="cart"){ coGrp = null; renderCart(); }
   if(a==="checkoutgrp"){ coGrp = t.dataset.g; renderCheckout(); }
   if(a==="lookup") renderLookup();
-  if(a==="clearhist" && confirm("要清除這個瀏覽器的查詢紀錄嗎？\n只會清掉這裡的清單，訂單不會被取消。之後要查詢，需要訂單編號或姓名加信箱。")){
+  if(a==="clearhist" && confirm("要清除這個瀏覽器的查詢紀錄嗎？\n只會清掉這裡的清單，訂單不會被取消。之後要查詢，需要訂單編號、姓名或 IG／Threads。")){
     try{ localStorage.removeItem("shop_orders"); localStorage.removeItem("shop_last"); localStorage.removeItem("shop_buyer"); }catch(e){}
     renderLookup(); renderRemind(); toast("已清除查詢紀錄");
   }
