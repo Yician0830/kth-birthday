@@ -2136,12 +2136,12 @@ function etaFromProducts(x){
   return out.slice(0,2).join("、");
 }
 /* 送貨進度條：n＝已完成的步驟數（同下方時間軸）；12 月用雪橇，其他月份用包裹 */
-function sleighBar(n){
-  const k = n>=10 ? 5 : n>=8 ? 4 : n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
+function sleighBar(n, half){   // half＝部分到貨或運回中（傳入狀態文字）：停在「已到集運」和「已到台灣」中間
+  const k = half ? 2.5 : n>=10 ? 5 : n>=8 ? 4 : n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
   const names = ["訂單成立","等待發貨","已到集運","已到台灣","已出貨","訂單完成"];
   const src = new Date().getMonth()===11 ? document.querySelector(".sleigh svg") : null;
   const icon = src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
-  return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${names[k]}"><div class="sb-road"><i style="width:${k/5*100}%"></i><span style="--p:${k/5}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
+  return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${half || names[k]}"><div class="sb-road"><i style="width:${k/5*100}%"></i><span style="--p:${k/5}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
 }
 function orderTimeline(x){
   const pay = String(x.payStatus||""), ship = String(x.shipStatus||""), pro = String(x.procure||"");
@@ -2187,7 +2187,7 @@ function orderTimeline(x){
       s = (i<=2 || ordered) ? sub[i] : "";
     }
     const bad = isCur && i===1 && issue;
-    if(isCur){ cap = t + (s ? "・" + String(s).replace(/\n/g," ") : ""); capBad = bad; }
+    if(isCur){ if(partial && i===6){ t = "部分到貨"; s = ""; } cap = t + (s ? "・" + String(s).replace(/\n/g," ") : ""); capBad = bad; }
     return `<li class="${done?"done":isCur?(bad?"bad":"now"):""}"${isCur?' aria-current="step"':""}><i></i><b>${t.replace("已下單待","已下單<br>待")}</b><span>${esc(s).replace(/\n/g,"<br>")}</span></li>`;
   }).join("");
   // 預計到貨：後端回傳的 eta（例如 2027-01-15）只取到月份；已出貨就不用再顯示
@@ -2197,7 +2197,7 @@ function orderTimeline(x){
   }
   if(etaTxt && cap) cap += "・" + etaTxt;
   if(cur<0) cap = "已領貨・訂單完成 🎉";
-  return sleighBar(n) + `${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}<details class="tlmore"><summary>查看詳細內容</summary><ol class="tl tl8" aria-label="訂單進度">${items}</ol></details>`;
+  return sleighBar(n, partial && n===6 ? "部分到貨" : returning && n===5 ? "運回中" : "") + `${cap ? `<p class="tlcap${capBad?" bad":""}">${esc(cap)}</p>` : ""}<details class="tlmore"><summary>查看詳細內容</summary><ol class="tl tl8" aria-label="訂單進度">${items}</ol></details>`;
 }
 function dueRow(x){
   const due = isUnpaid(x) ? dueOf(x) : 0;
@@ -2248,7 +2248,8 @@ function sellerBox(o, nos, nl){
   const open = allOrdersOf(o).filter(x=>urlsOf(x).length);
   const urls = [...new Set([urlsOf(o), ...open.map(urlsOf)].flat())];
   if(open.length) nos = open.map(x=>x.orderNo);
-  o = Object.assign({}, o, {early: o.early || open.some(x=>x.early)});
+  const isEarly = x => !!x.early && !/^到貨待下單/.test(String(x.shipStatus || "").trim());   // 出貨狀態已是到貨待下單就不算提早
+  o = Object.assign({}, o, {early: isEarly(o) || open.some(isEarly)});
   if(!urls.length) return "";
   const partial = (o.items&&o.items.length) || /部分/.test(String(o.shipStatus||"")) || (Array.isArray(o.orders) && o.orders.some(x=>x.items&&x.items.length));
   const lead = o.early ? "已開放提早下單：商品目前尚未到貨，請點選連結選擇當初購買的商品下單。已經下單過的不用再下單。" : partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
