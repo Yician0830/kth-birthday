@@ -118,6 +118,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .pill.bad{color:var(--danger)}
 .pill.mute{color:var(--muted)}
 .pill.brown{color:#8a5a3b}
+.trk-go{display:block;text-align:center;text-decoration:none;margin:0 0 8px}
+.trk-tip{margin:8px 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--ok) 9%,var(--surface));color:var(--ok);font-size:12.5px;font-weight:700;text-align:center}
+.trk{display:flex;align-items:center;gap:12px;margin:8px 0;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));text-align:left}
+.trk svg{width:26px;height:26px;flex:none;color:var(--accent)}
+.trk div{flex:1;min-width:0}
+.trk div span{display:block;font-size:12px;color:var(--muted)}
+.trk div b{display:block;font-size:18px;letter-spacing:.08em;color:var(--fg);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:all}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.brown{color:#d2a679}}
 :root[data-theme="dark"] .pill.brown{color:#d2a679}
 .pill.issue{color:var(--danger);font-weight:900;border-width:2px;background:color-mix(in srgb,var(--danger) 10%,var(--surface));text-align:right}
@@ -2209,7 +2216,8 @@ function dueRow(x){
 }
 // 賣家在試算表「賣家備註」欄寫的內容
 function noteBox(x){
-  let ex = x.trackNo ? `<div class="sum"><span>寄件編號</span><b style="color:var(--fg)">${esc(x.trackNo)}</b></div>` : "";
+  let ex = x.trackNo ? `<div class="trk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><div><span>寄件編號</span><b>${esc(x.trackNo)}</b></div><button type="button" class="cpbtn" data-copy="trk" data-trk="${esc(x.trackNo)}" aria-label="複製寄件編號">複製</button></div><a class="btn ghost sm trk-go" data-copy="trk" data-trk="${esc(x.trackNo)}" href="https://eservice.7-11.com.tw/e-tracking/search.aspx" target="_blank" rel="noopener">查詢貨態（自動複製編號）</a>` : "";
+  if(/已出貨|已寄出/.test(String(x.shipStatus||"")) && !/取消|已取貨|已領貨|已完成/.test(String(x.payStatus||"")+String(x.shipStatus||""))) ex += `<p class="trk-tip">📦 收到簡訊後，麻煩記得前往超商領取包裹</p>`;
   if(x.refundStatus && !(Array.isArray(x.failed) && x.failed.length)) ex += `<div class="sum"><span>退款 ${fmt(x.refundAmt||0)}</span>${pill(x.refundStatus)}</div>`;
   if(!x.sellerNote) return ex;
   return ex + `<div class="snote"><p class="snote-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg>賣家備註</p><p class="snote-t">${esc(x.sellerNote)}</p></div>`;
@@ -2528,6 +2536,8 @@ function renderGrab(p, opt){
 
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
+  const trkGo = e.target.closest && e.target.closest("a.trk-go");   // 查詢貨態：先複製寄件編號，連結照常開新分頁
+  if(trkGo){ copyText(trkGo.dataset.trk).then(ok=>toast(ok ? "已複製寄件編號，請在查詢頁貼上" : "複製失敗，請回來手動複製編號")); return; }
   const t = e.target.closest("button"); if(!t) return;
   if(t.dataset.ser!==undefined){ activeGrp = t.dataset.ser; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); return; }
   if(t.dataset.grp!==undefined){ activeGrp = t.dataset.grp; activeCat="全部"; activeSt="全部"; renderChips(); renderGrid(); if(innerWidth<900) $("#grid").scrollIntoView({behavior:"smooth",block:"start"}); return; }
@@ -2541,6 +2551,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
   if(t.dataset.copy==="ono"){ copyText(t.dataset.onoText).then(ok=>{ toast(ok ? "已複製訂單編號" : "複製失敗，請長按編號手動複製"); if(ok){ const o0=t.textContent; t.textContent="已複製"; setTimeout(()=>{ t.textContent=o0; },1400); } }); return; }
+  if(t.dataset.copy==="trk"){ copyText(t.dataset.trk).then(ok=>toast(ok ? "已複製寄件編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
   const a=t.dataset.act;
