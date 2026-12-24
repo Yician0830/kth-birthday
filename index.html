@@ -2869,7 +2869,8 @@ function renderHome(){
 (function(){
   const sb = document.querySelector(".searchbox"); if(!sb) return;
   const d = new Date(), m = d.getMonth()+1, day = d.getDate();
-  const text = m===12 ? (day>=26 ? "泰亨生日快樂 💜" : "🎄 聖誕快樂，願你收藏順利")
+  const bday = new URLSearchParams(location.search).has("bday");
+  const text = m===12 || bday ? (bday || day>=26 ? "泰亨生日快樂 💜" : "🎄 聖誕快樂，願你事事順心")
              : m<=2 ? "🐑 新年快樂，羊年平安順心" : "💜 歡迎光臨，願你收藏順利";
   const hero = document.createElement("p"); hero.id = "hero"; hero.textContent = text; sb.before(hero);
 })();
