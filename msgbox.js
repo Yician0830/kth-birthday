@@ -4,7 +4,9 @@
   const SELLER_NAME = "1000";   // 畫面上顯示的賣家名字（資料庫裡仍是「賣家」，不用改）
   const WELCOME = "嗨～有任何訂單問題都可以在這裡問我 😊\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 還沒有留言時顯示的招呼（只在畫面上，不會寫進試算表）
   const WELCOME_XMAS = "🎄 聖誕快樂～有任何訂單問題都可以在這裡問我\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 聖誕期間（12/1～1/2）改用這句
-  const WELCOME_BDAY = "🎂 泰亨生日快樂～有訂單問題都可以問我\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 生日版（12/26～12/31）改用這句
+  const WELCOME_BDAY = "🎂 泰亨生日快樂～有訂單問題都可以問我\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 生日版（12/26～12/30）改用這句
+  const WELCOME_NY = "🎆 新年快樂～有訂單問題都可以問我\n我看到會盡快回覆，回覆後也會寄信通知你。";   // 跨年版（12/31～1/3）改用這句
+  const isNy = () => document.documentElement.classList.contains("ny");
   const isBday = () => document.documentElement.classList.contains("bday");
   const isXmas = () => document.documentElement.classList.contains("xmas");
   const DECO = '<div class="ch-deco" aria-hidden="true"><svg class="ch-sk l" viewBox="0 0 28 34"><circle cx="14" cy="2.5" r="2" fill="none" stroke="#c9a24b" stroke-width="1.2"/><path class="bd" d="M7 8h14v14q0 3-3 5l-7 4q-4 2-6-1q-2-3 1-5l1-1z"/><rect x="7" y="14" width="14" height="2.2" fill="#e6c46a"/><rect x="5" y="5" width="18" height="6" rx="2" fill="#fff" stroke="#d9d0e8" stroke-width=".8"/><circle cx="6.5" cy="29.5" r="2.4" fill="#fff" opacity=".9"/></svg><span>Merry Christmas</span><svg class="ch-sk r" viewBox="0 0 28 34"><circle cx="14" cy="2.5" r="2" fill="none" stroke="#c9a24b" stroke-width="1.2"/><path class="bd" d="M7 8h14v14q0 3-3 5l-7 4q-4 2-6-1q-2-3 1-5l1-1z"/><rect x="7" y="14" width="14" height="2.2" fill="#e6c46a"/><rect x="5" y="5" width="18" height="6" rx="2" fill="#fff" stroke="#d9d0e8" stroke-width=".8"/><circle cx="6.5" cy="29.5" r="2.4" fill="#fff" opacity=".9"/></svg></div>';
@@ -178,7 +180,7 @@
   function bubbles(list, multi, welcome, newFrom, tail) {
     let html = "", lastDay = "", prev = null;
     if (welcome) {
-      html += `<div class="ch-r sv">${avHtml(false)}<div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(isBday() ? WELCOME_BDAY : isXmas() ? WELCOME_XMAS : WELCOME)}</div></div></div>`;
+      html += `<div class="ch-r sv">${avHtml(false)}<div class="ch-c"><span class="ch-nm">${E(SELLER_NAME)}</span><div class="ch-b">${E(isNy() ? WELCOME_NY : isBday() ? WELCOME_BDAY : isXmas() ? WELCOME_XMAS : WELCOME)}</div></div></div>`;
       prev = false;
     }
     list.forEach((m, i) => {

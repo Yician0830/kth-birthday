@@ -938,7 +938,7 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 .totop[hidden]{display:none}
 body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 
-/* ===== 泰亨生日版（html.bday，12/26～12/31） ===== */
+/* ===== 泰亨生日版（html.bday，12/26～12/30） ===== */
 .bdaybar{display:none}
 .bday .bdaybar{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;padding:14px 12px;background:var(--surface);border-top:1px solid #c9a45c;border-bottom:1px solid #c9a45c;font-family:var(--font-serif);color:var(--accent);letter-spacing:.14em;text-align:center}
 .bdaybar span{font-size:18px;font-weight:700}
@@ -962,6 +962,19 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   @keyframes bc-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
   @keyframes bc-lit{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
   @keyframes bc-fl{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.15,.92) rotate(3deg)}}
+}
+
+/* ===== 跨年版（html.ny，12/31～1/3） ===== */
+.nybar{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:14px;padding:14px 12px;background:#231b3d;border-top:2px solid #c9a45c;border-bottom:2px solid #c9a45c;color:#fff;text-align:center;font-family:var(--font-serif)}
+.nybar span{font-size:14px;letter-spacing:.14em;color:#d9ccff}
+.nybar b{font-size:28px;line-height:1.3;letter-spacing:.06em;color:#f1c24b;font-variant-numeric:tabular-nums}
+.fireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.nyfw{display:block;width:150px;height:auto;margin:2px auto 8px;overflow:visible}
+.nyfw g{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+  .nyfw g{animation:nyfw .8s cubic-bezier(.2,.8,.3,1) both}
+  .nyfw .f2{animation-delay:.3s}.nyfw .f3{animation-delay:.6s}
+  @keyframes nyfw{from{opacity:0;transform:scale(.1)}to{opacity:1;transform:none}}
 }
 
 /* 生日版：留言區的賣家頭貼戴生日帽 */
@@ -1003,10 +1016,6 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 /* 撥雪：程式用遮罩挖掉撥過的地方 */
 .winter.snowing .searchbox::before{-webkit-mask-image:var(--brush,none);mask-image:var(--brush,none)}
 .snowbit{position:fixed;z-index:9;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(95,75,160,.6);pointer-events:none}
-/* 跨年 */
-.ny-pill{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top,0px) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;white-space:nowrap;padding:8px 10px 8px 18px;border-radius:99px;background:var(--accent);color:var(--accent-fg);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
-.ny-pill button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:2px 6px}
-.ny-fire{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
 @media (prefers-reduced-motion:reduce){.sb-road i,.sb-road span{animation:none}}
 .tlmore summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);padding:6px 0}
 .tlmore .tl{overflow-x:clip}
@@ -1060,7 +1069,7 @@ body.home #hero{display:block}
 #home .hm-cats :is(img,.hm-no,em){border-radius:0!important}
 @media (max-width:760px){#home .hm-cats button{width:calc((100% - 12px)/2)}}
 /* 按鈕統一直角 */
-button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,textarea,.cart-btn .n{border-radius:0!important}
+button,.btn,.menu button,.sertabs button,#hero,#hero span,select,input,textarea,.cart-btn .n{border-radius:0!important}
 /* 上方選單：文字分頁＋底線 */
 .menu{gap:4px 28px;padding-top:8px}
 .menu button,.menu button[aria-current="page"]{background:none;border:0;border-bottom:2px solid transparent;padding:10px 4px;color:var(--muted)}
@@ -1727,6 +1736,7 @@ function breakdown(items){
 const GIFT_ICON = '<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>';
 const CAKE_ICON = '<path d="M4 21v-8h16v8"/><path d="M2 21h20"/><path d="M4 16.5q2 2 4 0t4 0 4 0 4 0"/><path d="M8 13V9m4 4V9m4 4V9"/><path d="M8 5.5v.5m4-.5v.5m4-.5v.5"/>';
 const BCAKE_DONE = '<svg class="bcake" viewBox="0 0 120 132" aria-hidden="true"><g class="ck"><rect x="39" y="38" width="6" height="26" fill="#8257d9"/><path class="fl f1" d="M42 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="57" y="38" width="6" height="26" fill="#f1c24b"/><path class="fl f2" d="M60 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="75" y="38" width="6" height="26" fill="#8257d9"/><path class="fl f3" d="M78 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="28" y="62" width="64" height="28" fill="#b9a3f0"/><path d="M28 62h64v9q-5.3 8-10.7 0-5.3 8-10.6 0-5.4 8-10.7 0-5.3 8-10.7 0-5.3 8-10.6 0-5.4 8-10.7 0z" fill="#fffaf0"/><rect x="18" y="90" width="84" height="32" fill="#8257d9"/><rect x="18" y="104" width="84" height="6" fill="#f1c24b"/><rect x="10" y="122" width="100" height="5" fill="#c9a45c"/></g></svg>';
+const NY_DONE = '<svg class="nyfw" viewBox="0 0 160 120" aria-hidden="true"><g class="f1" stroke="#8257d9" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M94.0 56.0L112.0 56.0"/><circle cx="120.0" cy="56.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M92.1 63.0L107.7 72.0"/><circle cx="114.6" cy="76.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M87.0 68.1L96.0 83.7"/><circle cx="100.0" cy="90.6" r="1.8" fill="#8257d9" stroke="none"/><path d="M80.0 70.0L80.0 88.0"/><circle cx="80.0" cy="96.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M73.0 68.1L64.0 83.7"/><circle cx="60.0" cy="90.6" r="1.8" fill="#8257d9" stroke="none"/><path d="M67.9 63.0L52.3 72.0"/><circle cx="45.4" cy="76.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M66.0 56.0L48.0 56.0"/><circle cx="40.0" cy="56.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M67.9 49.0L52.3 40.0"/><circle cx="45.4" cy="36.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M73.0 43.9L64.0 28.3"/><circle cx="60.0" cy="21.4" r="1.8" fill="#8257d9" stroke="none"/><path d="M80.0 42.0L80.0 24.0"/><circle cx="80.0" cy="16.0" r="1.8" fill="#8257d9" stroke="none"/><path d="M87.0 43.9L96.0 28.3"/><circle cx="100.0" cy="21.4" r="1.8" fill="#8257d9" stroke="none"/><path d="M92.1 49.0L107.7 40.0"/><circle cx="114.6" cy="36.0" r="1.8" fill="#8257d9" stroke="none"/></g><g class="f2" stroke="#e0a92e" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M41.4 36.0L52.2 36.0"/><circle cx="57.0" cy="36.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M40.3 40.2L49.6 45.6"/><circle cx="53.8" cy="48.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M37.2 43.3L42.6 52.6"/><circle cx="45.0" cy="56.8" r="1.8" fill="#e0a92e" stroke="none"/><path d="M33.0 44.4L33.0 55.2"/><circle cx="33.0" cy="60.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M28.8 43.3L23.4 52.6"/><circle cx="21.0" cy="56.8" r="1.8" fill="#e0a92e" stroke="none"/><path d="M25.7 40.2L16.4 45.6"/><circle cx="12.2" cy="48.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M24.6 36.0L13.8 36.0"/><circle cx="9.0" cy="36.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M25.7 31.8L16.4 26.4"/><circle cx="12.2" cy="24.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M28.8 28.7L23.4 19.4"/><circle cx="21.0" cy="15.2" r="1.8" fill="#e0a92e" stroke="none"/><path d="M33.0 27.6L33.0 16.8"/><circle cx="33.0" cy="12.0" r="1.8" fill="#e0a92e" stroke="none"/><path d="M37.2 28.7L42.6 19.4"/><circle cx="45.0" cy="15.2" r="1.8" fill="#e0a92e" stroke="none"/><path d="M40.3 31.8L49.6 26.4"/><circle cx="53.8" cy="24.0" r="1.8" fill="#e0a92e" stroke="none"/></g><g class="f3" stroke="#d9639b" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M136.4 80.0L147.2 80.0"/><circle cx="152.0" cy="80.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M135.3 84.2L144.6 89.6"/><circle cx="148.8" cy="92.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M132.2 87.3L137.6 96.6"/><circle cx="140.0" cy="100.8" r="1.8" fill="#d9639b" stroke="none"/><path d="M128.0 88.4L128.0 99.2"/><circle cx="128.0" cy="104.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M123.8 87.3L118.4 96.6"/><circle cx="116.0" cy="100.8" r="1.8" fill="#d9639b" stroke="none"/><path d="M120.7 84.2L111.4 89.6"/><circle cx="107.2" cy="92.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M119.6 80.0L108.8 80.0"/><circle cx="104.0" cy="80.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M120.7 75.8L111.4 70.4"/><circle cx="107.2" cy="68.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M123.8 72.7L118.4 63.4"/><circle cx="116.0" cy="59.2" r="1.8" fill="#d9639b" stroke="none"/><path d="M128.0 71.6L128.0 60.8"/><circle cx="128.0" cy="56.0" r="1.8" fill="#d9639b" stroke="none"/><path d="M132.2 72.7L137.6 63.4"/><circle cx="140.0" cy="59.2" r="1.8" fill="#d9639b" stroke="none"/><path d="M135.3 75.8L144.6 70.4"/><circle cx="148.8" cy="68.0" r="1.8" fill="#d9639b" stroke="none"/></g></svg>';
 const XGIFT_DONE = '<svg class="xgift" viewBox="0 0 120 150" aria-hidden="true"><ellipse cx="60" cy="144" rx="34" ry="4" fill="currentColor" opacity=".08"/><g class="xg-ball"><circle cx="60" cy="70" r="18" fill="var(--xgreen)"/><path class="xg-ck" d="M51 70l6 7 11-14" fill="none" stroke="var(--xgreen-fg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></g><g class="xg-box"><rect x="30" y="100" width="60" height="40" fill="var(--xred)"/><rect x="30" y="122" width="60" height="18" fill="#000" opacity=".16"/><rect x="54" y="100" width="12" height="40" fill="#d9a441"/></g><g class="xg-lid"><rect x="26" y="88" width="68" height="14" fill="var(--xred)"/><rect x="26" y="88" width="68" height="14" fill="#fff" opacity=".12"/><rect x="54" y="88" width="12" height="14" fill="#d9a441"/><path d="M60 88C52 72 38 78 46 87C50 91 57 89 60 88C63 89 70 91 74 87C82 78 68 72 60 88Z" fill="none" stroke="#e6c46a" stroke-width="3.5" stroke-linejoin="round"/></g></svg>';   // 送出訂單成功的禮物盒動畫（只在聖誕期間顯示）
 function updateBadge(){
   const n = cartItems().reduce((s,x)=>s+x.q,0);
@@ -1967,7 +1977,7 @@ async function submitOrder(e){
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   addOrder(orderNo, email, gk, res.due);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("bday") ? BCAKE_DONE : document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
+    <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("ny") ? NY_DONE : document.documentElement.classList.contains("bday") ? BCAKE_DONE : document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}${res.groupBalance===0?"，國際運費另計":""}</div>
       ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
@@ -2172,7 +2182,7 @@ function etaFromProducts(x){
 function sleighBar(n, half){   // half＝部分到貨或運回中（傳入狀態文字）：停在「已到集運」和「已到台灣」中間
   const k = half ? 2.5 : n>=10 ? 5 : n>=8 ? 4 : n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
   const names = ["訂單成立","等待發貨","已到集運","已到台灣","已出貨","訂單完成"];
-  const src = new Date().getMonth()===11 ? document.querySelector(".sleigh svg") : null;
+  const src = new Date().getMonth()===11 && !document.documentElement.classList.contains("ny") ? document.querySelector(".sleigh svg") : null;
   const icon = document.documentElement.classList.contains("bday") ? '<svg viewBox="0 0 40 34" aria-hidden="true"><g fill="#fffaf0" stroke="#6b4a32" stroke-width="2"><circle cx="9" cy="9" r="6"/><circle cx="31" cy="9" r="6"/><ellipse cx="20" cy="20" rx="15" ry="13"/></g><g fill="#6b4a32"><circle cx="14" cy="18" r="1.8"/><circle cx="26" cy="18" r="1.8"/><ellipse cx="20" cy="23" rx="2.6" ry="1.9"/></g></svg>' : src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
   return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${half || names[k]}"><div class="sb-road"><i style="width:${k/5*100}%"></i><span style="--p:${k/5}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
 }
@@ -2688,9 +2698,13 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 /* ---- 聖誕節裝飾：聖誕帽與燈串用 CSS（html.xmas），飄雪用 canvas；CONFIG.XMAS = "auto"／"on"／"off" ---- */
 (function(){
   const mode = CONFIG.XMAS || "auto", now = new Date(), mo = now.getMonth()+1, d = now.getDate();
-  // 生日版：每年 12/26～12/31 自動取代聖誕版；網址加 ?bday 可提前預覽
-  const bday = (mo===12 && d>=26) || new URLSearchParams(location.search).has("bday");
-  const xmas = !bday && (mode==="on" || (mode==="auto" && mo===12));
+  // 跨年版：12/31～1/3 自動取代生日版；網址加 ?ny 可提前預覽（?ny=count 看 10 秒倒數、?ny=fire 看零點後）
+  const q = new URLSearchParams(location.search);
+  const ny = q.has("ny") || (mo===12 && d===31) || (mo===1 && d<=3);
+  // 生日版：每年 12/26～12/30 自動取代聖誕版；網址加 ?bday 可提前預覽
+  const bday = !ny && ((mo===12 && d>=26) || q.has("bday"));
+  const xmas = !ny && !bday && (mode==="on" || (mode==="auto" && mo===12));
+  if(ny) document.documentElement.classList.add("ny");
   const winter = mo===12 || mo<=2;                 // 積雪：冬天限定（12 月～2 月底）
   if(winter) document.documentElement.classList.add("winter");
   if(!bday && !xmas && !winter) return;
@@ -2704,7 +2718,7 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
     if(go && !go.querySelector("svg")) go.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAKE_ICON}</svg>`);
     // 生日倒數
     const cd = document.querySelector("#bdayCd"), left = Math.round((new Date(now.getFullYear(),11,30) - new Date(now.getFullYear(),mo-1,d)) / 864e5);
-    if(cd) cd.textContent = left > 0 ? `距離泰亨生日還有 ${left} 天` : left === 0 ? "今天是泰亨生日 🎂 生日快樂！" : "生日週還在繼續 💜";
+    if(cd) cd.textContent = left > 0 ? `距離泰亨生日還有 ${left} 天` : "今天是泰亨生日 🎂 生日快樂！";
   }
   // 首頁：聖誕老人雪橇（純裝飾；樣式在 CSS 的 .sleigh）
   const hd = document.querySelector("header.top");
@@ -2810,48 +2824,6 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   document.addEventListener("pointermove", brush, {passive:true});
   document.addEventListener("pointerdown", brush, {passive:true});
 })();
-/* ---- 跨年：12/31 18:00 起倒數，1/1 放煙火。預覽：網址加 ?ny=count 或 ?ny=fire ---- */
-(function(){
-  const now = new Date(), demo = new URLSearchParams(location.search).get("ny");
-  const eve = demo==="count" || (!demo && now.getMonth()===11 && now.getDate()===31 && now.getHours()>=18);
-  const day = demo==="fire" || (!demo && now.getMonth()===0 && now.getDate()===1);
-  if(!eve && !day) return;
-  const year = now.getMonth()===0 ? now.getFullYear() : now.getFullYear()+1;
-  const pill = document.createElement("div"); pill.className = "ny-pill";
-  pill.innerHTML = '<span></span><button type="button" aria-label="關閉">✕</button>';
-  const text = pill.firstChild; pill.lastChild.onclick = ()=>pill.remove();
-  document.body.append(pill);
-  function fire(){
-    if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const cv = document.createElement("canvas"); cv.className = "ny-fire"; cv.setAttribute("aria-hidden","true");
-    const W = cv.width = innerWidth, H = cv.height = innerHeight, ctx = cv.getContext("2d");
-    document.body.append(cv);
-    const colors = ["#8257d9","#b9a2f4","#e0a83a","#d9577a"], t0 = performance.now();
-    let dots = [], next = 0, last = t0;
-    (function tick(t){
-      const dt = Math.min(.05, Math.max(0, (t-last)/1000)); last = t;
-      if(t-t0<6000 && t>=next){
-        next = t+450;
-        const x = W*(.15+Math.random()*.7), y = H*(.15+Math.random()*.35), c = colors[Math.random()*colors.length|0];
-        for(let i=0;i<46;i++){ const a = i/46*6.283, v = 70+Math.random()*120; dots.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,c}); }
-      }
-      ctx.clearRect(0,0,W,H);
-      dots = dots.filter(d=>(d.life -= dt*.7) > 0);
-      for(const d of dots){ d.vy += 60*dt; d.x += d.vx*dt; d.y += d.vy*dt; ctx.globalAlpha = d.life; ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x,d.y,2.6,0,6.283); ctx.fill(); }
-      if(t-t0<6000 || dots.length) requestAnimationFrame(tick); else cv.remove();
-    })(t0);
-  }
-  const hello = ()=>{ text.textContent = `🎆 ${year} 新年快樂！`; fire(); };
-  if(day){ hello(); return; }
-  const end = demo ? Date.now()+10000 : new Date(year,0,1).getTime();
-  (function count(){
-    const left = Math.ceil((end-Date.now())/1000);
-    if(left<=0){ if(!pill.isConnected) document.body.append(pill); hello(); return; }
-    const p = n => String(n).padStart(2,"0");
-    text.textContent = `距離 ${year} 年還有 ${p(left/3600|0)}:${p((left/60|0)%60)}:${p(left%60)}`;
-    setTimeout(count, 500);
-  })();
-})();
 </script>
 <script>
 /* ---- 首頁：分類選單＋分類大圖＋開團中／即將開賣商品。網址沒有 #shop 就是首頁 ---- */
@@ -2903,8 +2875,67 @@ function renderHome(){
   const d = new Date(), m = d.getMonth()+1, day = d.getDate();
   const bday = new URLSearchParams(location.search).has("bday");
   const text = m===12 || bday ? (bday || day>=26 ? "泰亨生日快樂 💜" : "🎄 聖誕快樂，願你事事順心")
-             : m<=2 ? "🐑 新年快樂，羊年平安順心" : "💜 歡迎光臨，願你收藏順利";
+             : d >= new Date(2027,1,5) && d < new Date(2027,1,21) ? "🐑 新年快樂，羊年平安順心"   // 2027 農曆過年：除夕～元宵
+             : m<=2 ? `🎆 新年快樂，${d.getFullYear()} 事事順心` : "💜 歡迎光臨，願你收藏順利";
   const hero = document.createElement("p"); hero.id = "hero"; hero.textContent = text; sb.before(hero);
+})();
+</script>
+<script>
+/* ---- 跨年版：倒數橫幅＋煙火（html 有 .ny 才執行） ---- */
+(function(){
+  if(!document.documentElement.classList.contains("ny")) return;
+  const hero = document.querySelector("#hero"), anchor = document.querySelector(".bdaybar");
+  if(!anchor) return;
+  const start = new Date(), year = start.getMonth()===11 ? start.getFullYear()+1 : start.getFullYear();
+  const demo = new URLSearchParams(location.search).get("ny");
+  const target = demo==="fire" ? start : demo==="count" ? new Date(Date.now()+10000) : new Date(year,0,1);
+  const bar = document.createElement("div"); bar.className = "nybar"; bar.innerHTML = "<span></span><b></b>";
+  anchor.after(bar);
+  const label = bar.firstChild, big = bar.lastChild, pad = n => String(n).padStart(2,"0");
+
+  function fireworks(n){
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = document.createElement("canvas"); cv.className = "fireworks"; cv.setAttribute("aria-hidden","true");
+    document.body.appendChild(cv);
+    const ctx = cv.getContext("2d"), dpr = Math.min(2, window.devicePixelRatio||1), W = innerWidth, H = innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr; ctx.scale(dpr,dpr);
+    const cols = ["#8257d9","#e0a92e","#d9639b","#4f8fe0"];
+    const bursts = Array.from({length:n}, (_,i) => ({at:i*420, x:W*(.15+Math.random()*.7), y:H*(.15+Math.random()*.35), c:cols[i%cols.length],
+      p:Array.from({length:36}, (_,k) => ({a:k/36*6.283, v:(k%2 ? 70 : 115)*(.8+Math.random()*.4)}))}));
+    const t0 = performance.now(), life = 1400;
+    (function draw(t){
+      const el = Math.max(0, t - t0);
+      ctx.clearRect(0,0,W,H);
+      for(const b of bursts){
+        const k = (el - b.at)/life; if(k<0 || k>1) continue;
+        const e = 1 - Math.pow(1-k,3);
+        ctx.globalAlpha = 1 - k*k; ctx.fillStyle = b.c;
+        for(const q of b.p){ ctx.beginPath(); ctx.arc(b.x+Math.cos(q.a)*q.v*e, b.y+Math.sin(q.a)*q.v*e + 40*k*k, 2.6*(1-k*.5), 0, 6.283); ctx.fill(); }
+      }
+      if(el < bursts.length*420 + life) requestAnimationFrame(draw); else cv.remove();
+    })(t0);
+  }
+
+  let done = false, iv = 0;
+  function tick(){
+    const left = Math.ceil((target - Date.now())/1000);
+    if(left > 0){
+      const dd = Math.floor(left/86400);
+      label.textContent = `距離 ${year} 還有`;
+      big.textContent = (dd ? dd+" 天 " : "") + `${pad(Math.floor(left/3600)%24)}:${pad(Math.floor(left/60)%60)}:${pad(left%60)}`;
+      if(hero) hero.textContent = `✨ 一起迎接 ${year}`;
+      return;
+    }
+    label.textContent = "HAPPY NEW YEAR";
+    big.textContent = `${year} 🎆`;
+    if(hero) hero.textContent = `🎆 新年快樂，${year} 事事順心`;
+    clearInterval(iv);
+    if(!done){ done = true; fireworks(7); }
+  }
+  const before = target - Date.now() > 0;
+  if(before) fireworks(4);
+  tick();
+  if(before) iv = setInterval(tick, 1000);
 })();
 </script>
 </body>
