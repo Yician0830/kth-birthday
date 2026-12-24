@@ -2001,7 +2001,7 @@ const CONFIG_FAQ = [
   {q:"尾款是什麼？要付多少？", a:`每個團的付款方式不同，以商品頁的「匯款方式」為準。\n・先扣尾款的團：下單時先扣 ${CONFIG.BALANCE} 元尾款，商品到貨後在賣貨便另外收取。\n・先付全額的團：商品運回台灣後，再補國際運費，屆時會另外通知你。`},
   {q:"國際運費怎麼算？", a:`先付全額的團，商品運回台灣後才會補國際運費，到時會另外通知你到賣貨便下單支付。\n實際金額以通知為準。`},
   {q:"下單後要在什麼時候匯款？怎麼回報？", a:`下單後 ${CONFIG.DEFAULT_PAY_HOURS} 小時內匯款；有截團時間的團，最晚到截團時間為止。\n匯款後到右上角「查詢訂單」回報帳號末五碼。逾期未付款，訂單會自動取消。`},
-  {q:"多久會到貨？", a:`商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。\n商品會依到貨時間分批通知，不同商品到貨時間不同。\n可以隨時用「查詢訂單」看目前進度，顯示「未出貨」是正常的，不需要任何動作。`},
+  {q:"多久會到貨？", a:`商品頁寫的出貨時間是官方或站姊的預計時間，可能因官方調整而延後。\n商品會依到貨時間分批通知，不同商品到貨時間不同。\n可以隨時用「查詢訂單」看目前進度，顯示「官方未出貨」是正常的，不需要任何動作。`},
   {q:"商品到貨後，賣貨便要怎麼下單？", a:`商品運回台灣後，會寄信通知你到賣貨便下單取貨。\n下單時備註欄請填寫你的訂單編號，收件姓名需與訂購人姓名相同。`},
   {q:"買了不同團的商品，可以一起寄嗎？", a:`可以申請合併出貨：在「查詢訂單」勾選 2 筆以上訂單。\n只有預計到貨日期相差在 2 個月內的訂單可以合併，我們會在 3 天內確認並寄信通知。\n已經到賣貨便下單的商品，無法再合併。`},
   {q:"沒有收到確認信怎麼辦？", a:`請先檢查垃圾郵件。\n如果還是沒有，可能是信箱填錯，請用頁面下方的聯絡方式告訴我你的姓名與下單時間。`},
@@ -2126,7 +2126,7 @@ async function doLookup(e){
   }catch(ex){ b.disabled = false; b.textContent = "查詢"; err.textContent = friendlyErr(ex.message, "目前查詢人數很多，請稍後再試一次"); }
 }
 function pill(t){
-  const v = String(t||"—");
+  const v = String(t||"—").replace(/^\s*未出貨\s*$/, "官方未出貨");   // 舊資料的「未出貨」一律顯示成「官方未出貨」
   // 灰色：已取消；橘色：待取貨；紅色：需要買家處理；綠色：已付款、已出貨等完成狀態；其餘用橘色
   const k = /取消/.test(v) ? "mute" : /有問題/.test(v) ? "issue" : /待取貨/.test(v) ? "warn" : /已下單待出貨/.test(v) ? "brown" : /待出貨/.test(v) ? "bad" : /未出貨/.test(v) ? "mute" : /未付款|待下單|逾期/.test(v) ? "bad" : /已付款|完成付款|已出貨|已寄出|已送達|已完成|已領貨|已取貨|已下單|已退款/.test(v) ? "ok" : "warn";
   return `<span class="pill ${k}">${esc(v)}</span>`;
@@ -2486,7 +2486,7 @@ function showOrder(o, email){
       <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       ${dueRow(o)}
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
-      ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
+      ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「官方未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
       ${((Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo)) ? "" : failBox(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${noteBox(o)}
