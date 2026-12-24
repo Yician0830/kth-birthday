@@ -2273,7 +2273,6 @@ function orderBlocks(o){
         ${dueRow(x)}
         ${failBox(x)}
         ${noteBox(x)}
-        ${urlsOf(x).map((u,i,a)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${a.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("")}
       </div>`).join("");
 }
 /* ---- 合併出貨申請：不同團、發貨時間差不多的訂單，可勾選一起出貨（後端 action: "mergeShip"） ---- */
