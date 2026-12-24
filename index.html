@@ -700,6 +700,7 @@ header.top{background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .name{font-size:var(--fs-card)}
 .desc,.dr{font-size:var(--fs-body)}
 .dr b,.cat,.hint,.tl8 li span,.qmeta{font-size:var(--fs-small)}
+.pay.memo{font-size:var(--fs-small);line-height:1.6;padding:12px}
 .tl8 li span{color:var(--muted)}
 #grid{gap:var(--sp-3)}
 /* 聯絡按鈕縮小：一行顯示（圖示＋帳號），平台名稱留給螢幕閱讀器 */
@@ -2251,7 +2252,7 @@ function sellerBox(o, nos, nl){
   const partial = (o.items&&o.items.length) || /部分/.test(String(o.shipStatus||"")) || (Array.isArray(o.orders) && o.orders.some(x=>x.items&&x.items.length));
   const lead = o.early ? "已開放提早下單：商品目前尚未到貨，請點選連結選擇當初購買的商品下單。已經下單過的不用再下單。" : partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
   const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(nos[0]||o.orderNo)+"。";
-  return `<div class="pay" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
+  return `<div class="pay memo" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
     + (nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
     + urls.map((u,i)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${urls.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("");
 }
@@ -2300,8 +2301,8 @@ function mergeNotice(o, email){
   return mergeReqsOf(o).filter(r=>!/無法|取消/.test(r.status)).map(r=>{
     const list = r.nos.join("、");
     return /已合併/.test(r.status)
-      ? `<div class="pay" style="margin-top:8px"><b>合併出貨已通過：${esc(list)}</b>\n這幾筆到貨後，只要到賣貨便下一張訂單，備註欄請填寫 ${esc(list)}，我們會一起出貨。</div><button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(list)}" style="margin-top:8px">複製這幾筆訂單編號</button>`
-      : `<div class="pay" style="margin-top:8px"><b>合併出貨審核中：${esc(list)}</b>\n確認結果前，這幾筆請先不要到賣貨便下單，我們會通知你。</div>`;
+      ? `<div class="pay memo" style="margin-top:8px"><b>合併出貨已通過：${esc(list)}</b>\n這幾筆到貨後，只要到賣貨便下一張訂單，備註欄請填寫 ${esc(list)}，我們會一起出貨。</div><button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(list)}" style="margin-top:8px">複製這幾筆訂單編號</button>`
+      : `<div class="pay memo" style="margin-top:8px"><b>合併出貨審核中：${esc(list)}</b>\n確認結果前，這幾筆請先不要到賣貨便下單，我們會通知你。</div>`;
   }).join("");
 }
 // 分批到貨：合併勾選列顯示這筆訂單有幾項已到貨（已到貨的商品若已到賣貨便下單，就無法再合併）
