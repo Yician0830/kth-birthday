@@ -2240,12 +2240,17 @@ function itemsHtml(x){
   }).join("") + `</div>`;
 }
 // 賣貨便下單提示：可能有一個以上的賣場連結
+const urlsOf = x => (Array.isArray(x.sellerUrls) && x.sellerUrls.length) ? x.sellerUrls : (x.sellerUrl ? [x.sellerUrl] : []);
 function sellerBox(o, nos, nl){
-  const urls = (Array.isArray(o.sellerUrls) && o.sellerUrls.length) ? o.sellerUrls : (o.sellerUrl ? [o.sellerUrl] : []);
+  // 同一位買家任何一筆訂單可以下單，就顯示按鈕（不只看查詢的那一筆）
+  const open = allOrdersOf(o).filter(x=>urlsOf(x).length);
+  const urls = [...new Set([urlsOf(o), ...open.map(urlsOf)].flat())];
+  if(open.length) nos = open.map(x=>x.orderNo);
+  o = Object.assign({}, o, {early: o.early || open.some(x=>x.early)});
   if(!urls.length) return "";
   const partial = (o.items&&o.items.length) || /部分/.test(String(o.shipStatus||"")) || (Array.isArray(o.orders) && o.orders.some(x=>x.items&&x.items.length));
   const lead = o.early ? "已開放提早下單：商品目前尚未到貨，請點選連結選擇當初購買的商品下單。已經下單過的不用再下單。" : partial ? "有商品到貨了，請點選連結，只選擇標示「已到貨」的商品下單；尚未到貨的商品，到貨後會另外通知你。" : "商品已到貨，請點選連結選擇當初購買的商品下單，若有多筆訂單請擇一下單即可。";
-  const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(o.orderNo)+"。";
+  const noText = nos.length>1 ? "："+esc(nos.join("、"))+(nl.fromServer ? "。" : "。\n（清單來自這個瀏覽器的下單紀錄，若其中有已取消的訂單，請自行刪除。）") : "，這筆是 "+esc(nos[0]||o.orderNo)+"。";
   return `<div class="pay" style="margin-top:8px">${lead}\n備註欄請填寫你的訂單編號${noText}</div>`
     + (nos.length>1 ? `<button class="btn ghost" type="button" data-copy="nos" data-nos="${esc(nos.join("、"))}" style="margin-top:8px">複製所有訂單編號</button>` : "")
     + urls.map((u,i)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${urls.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("");
@@ -2268,6 +2273,7 @@ function orderBlocks(o){
         ${dueRow(x)}
         ${failBox(x)}
         ${noteBox(x)}
+        ${urlsOf(x).map((u,i,a)=>`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">前往賣貨便下單${a.length>1 ? "（賣場 "+(i+1)+"）" : ""}</a>`).join("")}
       </div>`).join("");
 }
 /* ---- 合併出貨申請：不同團、發貨時間差不多的訂單，可勾選一起出貨（後端 action: "mergeShip"） ---- */
