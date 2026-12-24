@@ -946,6 +946,27 @@ body.has-bar .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .bday header.top{padding-top:16px}
 .bday .brand::after{content:"";position:absolute;left:0;top:-13px;width:26px;height:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%2034%27%3E%3Cg%20fill%3D%27%23fffaf0%27%20stroke%3D%27%236b4a32%27%20stroke-width%3D%272%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2720%27%20rx%3D%2715%27%20ry%3D%2713%27/%3E%3C/g%3E%3Cg%20fill%3D%27%236b4a32%27%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2723%27%20rx%3D%272.6%27%20ry%3D%271.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
 
+/* 生日版：頂端三角旗 */
+.bday header.top::after{content:"";position:absolute;left:0;right:0;top:100%;height:17px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2796%27%20height%3D%2717%27%20viewBox%3D%270%200%2096%2017%27%3E%3Cpath%20d%3D%27M4%203.2h16l-8%2013z%27%20fill%3D%27%238257d9%27/%3E%3Cpath%20d%3D%27M28%203.2h16l-8%2013z%27%20fill%3D%27%23f1c24b%27/%3E%3Cpath%20d%3D%27M52%203.2h16l-8%2013z%27%20fill%3D%27%23b9a3f0%27/%3E%3Cpath%20d%3D%27M76%203.2h16l-8%2013z%27%20fill%3D%27%23f1c24b%27/%3E%3Cpath%20d%3D%27M0%201Q12%206%2024%201Q36%206%2048%201Q60%206%2072%201Q84%206%2096%201%27%20fill%3D%27none%27%20stroke%3D%27%238d84a3%27%20stroke-opacity%3D%27.6%27/%3E%3C/svg%3E") repeat-x left top/96px 17px}
+/* 生日版：橫幅裡的倒數 */
+.bday .bdaybar{flex-wrap:wrap;row-gap:4px;margin-top:22px}
+.bdaybar small{flex-basis:100%;font-size:13px;letter-spacing:.08em;color:var(--fg)}
+.bdaybar small:empty{display:none}
+/* 生日版：下單成功的蛋糕 */
+.bcake{display:block;width:132px;height:auto;margin:2px auto 8px;overflow:visible}
+.bcake .fl{transform-box:fill-box;transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .bcake .ck{animation:bc-in .5s cubic-bezier(.2,.8,.3,1.3) both}
+  .bcake .fl{animation:bc-lit .35s both,bc-fl 1.1s ease-in-out infinite}
+  .bcake .f1{animation-delay:.55s,.9s}.bcake .f2{animation-delay:.75s,1.1s}.bcake .f3{animation-delay:.95s,1.3s}
+  @keyframes bc-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes bc-lit{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+  @keyframes bc-fl{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.15,.92) rotate(3deg)}}
+}
+
+/* 生日版：留言區的賣家頭貼戴生日帽 */
+.bday .ch-av:not(.ghost)::after{content:"";position:absolute;left:-6px;top:-14px;width:21px;height:24px;transform:rotate(-22deg);pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36'%3E%3Cpath d='M16 6 29 32Q16 37 3 32z' fill='%238257d9'/%3E%3Cpath d='M11.5 15 21.5 17.5 23 20.5 10 17.5zM7 24 25.5 28 27 31 5.5 27z' fill='%23f1c24b'/%3E%3Ccircle cx='16' cy='6' r='4.5' fill='%23f1c24b' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") center/contain no-repeat}
+
 /* ---- 主要按鈕改柔和：淡紫底、深紫字、細框（停用的按鈕維持原樣） ---- */
 html body .acts #openCart,html body .add:not(:disabled),html body .btn:not(.ghost):not(:disabled),html body .cb-go,html body .hero .hero-go{background:var(--lilac-soft);color:color-mix(in srgb,var(--accent) 70%,var(--fg));border:1px solid var(--lilac);box-shadow:none!important}
 html body .acts #openCart:hover,html body .add:not(:disabled):hover,html body .btn:not(.ghost):not(:disabled):hover,html body .cb-go:hover,html body .hero .hero-go:hover{background:color-mix(in srgb,var(--lilac) 45%,var(--surface))}
@@ -1073,7 +1094,7 @@ button,.btn,.menu button,.sertabs button,.ny-pill,#hero,#hero span,select,input,
     <p class="tagline" id="tagline" hidden></p>
     <div class="notice" id="notice" hidden></div>
   </section>
-  <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b></div>
+  <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b><small id="bdayCd"></small></div>
   <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
@@ -1704,6 +1725,8 @@ function breakdown(items){
         :`<p class="hint">${esc(CONFIG.FULLPAY_NOTE)}</p>`);
 }
 const GIFT_ICON = '<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>';
+const CAKE_ICON = '<path d="M4 21v-8h16v8"/><path d="M2 21h20"/><path d="M4 16.5q2 2 4 0t4 0 4 0 4 0"/><path d="M8 13V9m4 4V9m4 4V9"/><path d="M8 5.5v.5m4-.5v.5m4-.5v.5"/>';
+const BCAKE_DONE = '<svg class="bcake" viewBox="0 0 120 132" aria-hidden="true"><g class="ck"><rect x="39" y="38" width="6" height="26" fill="#8257d9"/><path class="fl f1" d="M42 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="57" y="38" width="6" height="26" fill="#f1c24b"/><path class="fl f2" d="M60 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="75" y="38" width="6" height="26" fill="#8257d9"/><path class="fl f3" d="M78 22c5 7 7 10 4 13q-4 3-8 0c-3-3-1-6 4-13z" fill="#f6a623"/><rect x="28" y="62" width="64" height="28" fill="#b9a3f0"/><path d="M28 62h64v9q-5.3 8-10.7 0-5.3 8-10.6 0-5.4 8-10.7 0-5.3 8-10.7 0-5.3 8-10.6 0-5.4 8-10.7 0z" fill="#fffaf0"/><rect x="18" y="90" width="84" height="32" fill="#8257d9"/><rect x="18" y="104" width="84" height="6" fill="#f1c24b"/><rect x="10" y="122" width="100" height="5" fill="#c9a45c"/></g></svg>';
 const XGIFT_DONE = '<svg class="xgift" viewBox="0 0 120 150" aria-hidden="true"><ellipse cx="60" cy="144" rx="34" ry="4" fill="currentColor" opacity=".08"/><g class="xg-ball"><circle cx="60" cy="70" r="18" fill="var(--xgreen)"/><path class="xg-ck" d="M51 70l6 7 11-14" fill="none" stroke="var(--xgreen-fg)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></g><g class="xg-box"><rect x="30" y="100" width="60" height="40" fill="var(--xred)"/><rect x="30" y="122" width="60" height="18" fill="#000" opacity=".16"/><rect x="54" y="100" width="12" height="40" fill="#d9a441"/></g><g class="xg-lid"><rect x="26" y="88" width="68" height="14" fill="var(--xred)"/><rect x="26" y="88" width="68" height="14" fill="#fff" opacity=".12"/><rect x="54" y="88" width="12" height="14" fill="#d9a441"/><path d="M60 88C52 72 38 78 46 87C50 91 57 89 60 88C63 89 70 91 74 87C82 78 68 72 60 88Z" fill="none" stroke="#e6c46a" stroke-width="3.5" stroke-linejoin="round"/></g></svg>';   // 送出訂單成功的禮物盒動畫（只在聖誕期間顯示）
 function updateBadge(){
   const n = cartItems().reduce((s,x)=>s+x.q,0);
@@ -1712,7 +1735,7 @@ function updateBadge(){
   let bar = $("#cartBar");
   if(!bar){
     bar = document.createElement("div"); bar.id = "cartBar"; bar.className = "cartbar"; bar.hidden = true;
-    bar.innerHTML = `<div class="cb-t"><b id="cbN"></b><span id="cbS"></span></div><button class="cb-go" type="button" id="cbGo">${document.documentElement.classList.contains("xmas") ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GIFT_ICON}</svg>` : ""}去結帳</button>`;
+    bar.innerHTML = `<div class="cb-t"><b id="cbN"></b><span id="cbS"></span></div><button class="cb-go" type="button" id="cbGo">${document.documentElement.classList.contains("xmas") || document.documentElement.classList.contains("bday") ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${document.documentElement.classList.contains("bday") ? CAKE_ICON : GIFT_ICON}</svg>` : ""}去結帳</button>`;
     document.body.appendChild(bar);
     $("#cbGo").onclick = () => renderCart();
   }
@@ -1944,7 +1967,7 @@ async function submitOrder(e){
   try{ localStorage.setItem("shop_last", JSON.stringify({no:orderNo,email})); }catch(e){}
   addOrder(orderNo, email, gk, res.due);
   openSheet(`<div class="sheet-h"><h3>訂單已送出</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
+    <div class="sheet-b"><div class="done">${document.documentElement.classList.contains("bday") ? BCAKE_DONE : document.documentElement.classList.contains("xmas") ? XGIFT_DONE : ""}<div>你的訂單編號</div><div class="no">${esc(orderNo)}</div>
       <p style="margin:0 0 12px;color:var(--danger);font-size:13px;font-weight:700">請截圖保存這個畫面，訂單編號與匯款資訊之後會用到</p>
       <div>商品總額 ${fmt(res.total)}${res.balance?`，尾款 ${fmt(res.balance)} 日後另收`:""}${res.groupBalance===0?"，國際運費另計":""}</div>
       ${res.groupBalance===0 ? `<p class="hint" style="margin:8px 0">${esc(CONFIG.FULLPAY_NOTE)}</p>` : ""}
@@ -2150,7 +2173,7 @@ function sleighBar(n, half){   // half＝部分到貨或運回中（傳入狀態
   const k = half ? 2.5 : n>=10 ? 5 : n>=8 ? 4 : n>=6 ? 3 : n===5 ? 2 : n>=3 ? 1 : 0;
   const names = ["訂單成立","等待發貨","已到集運","已到台灣","已出貨","訂單完成"];
   const src = new Date().getMonth()===11 ? document.querySelector(".sleigh svg") : null;
-  const icon = src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
+  const icon = document.documentElement.classList.contains("bday") ? '<svg viewBox="0 0 40 34" aria-hidden="true"><g fill="#fffaf0" stroke="#6b4a32" stroke-width="2"><circle cx="9" cy="9" r="6"/><circle cx="31" cy="9" r="6"/><ellipse cx="20" cy="20" rx="15" ry="13"/></g><g fill="#6b4a32"><circle cx="14" cy="18" r="1.8"/><circle cx="26" cy="18" r="1.8"/><ellipse cx="20" cy="23" rx="2.6" ry="1.9"/></g></svg>' : src ? src.outerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>';
   return `<div class="sb${src?" xs":""}" role="img" aria-label="送貨進度：${half || names[k]}"><div class="sb-road"><i style="width:${k/5*100}%"></i><span style="--p:${k/5}">${icon}</span></div><div class="sb-names">${names.map((t,i)=>`<b class="${i<=k?"on":""}">${t}</b>`).join("")}</div></div>`;
 }
 function orderTimeline(x){
@@ -2674,6 +2697,15 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   if(bday || xmas) document.documentElement.classList.add(bday ? "bday" : "xmas");
   // 聖誕期間：購物車圖示換成禮物盒
   const hs = document.querySelector("#openCart svg"); if(hs && xmas) hs.innerHTML = GIFT_ICON;
+  if(bday){
+    // 購物車圖示換成蛋糕（手機底部的結帳列如果已經出現，也一起加上）
+    if(hs) hs.innerHTML = CAKE_ICON;
+    const go = document.querySelector("#cbGo");
+    if(go && !go.querySelector("svg")) go.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAKE_ICON}</svg>`);
+    // 生日倒數
+    const cd = document.querySelector("#bdayCd"), left = Math.round((new Date(now.getFullYear(),11,30) - new Date(now.getFullYear(),mo-1,d)) / 864e5);
+    if(cd) cd.textContent = left > 0 ? `距離泰亨生日還有 ${left} 天` : left === 0 ? "今天是泰亨生日 🎂 生日快樂！" : "生日週還在繼續 💜";
+  }
   // 首頁：聖誕老人雪橇（純裝飾；樣式在 CSS 的 .sleigh）
   const hd = document.querySelector("header.top");
   if(xmas && hd && !hd.querySelector(".sleigh-lane")){ const ln = document.createElement("div"); ln.className = "sleigh-lane"; ln.setAttribute("aria-hidden","true"); ln.innerHTML = '<div class="sleigh"><svg viewBox="0 0 210 66" width="210" height="66" aria-hidden="true"><path d="M6 58h58q8 0 8-8" fill="none" stroke="#d9a441" stroke-width="2.6" stroke-linecap="round"/><path d="M20 58v-8M52 58v-8" stroke="#d9a441" stroke-width="2"/><circle cx="21" cy="33" r="9" fill="#2f6b4a"/><path d="M17 25l8 0" stroke="#d9a441" stroke-width="2"/><path d="M12 38h52l-5 13H18z" fill="var(--xred)"/><rect x="15" y="45" width="44" height="2" fill="#d9a441"/><path d="M64 38q9-2 9 7" fill="none" stroke="var(--xred)" stroke-width="3.2" stroke-linecap="round"/><circle cx="40" cy="31" r="9" fill="var(--xred)"/><circle cx="42" cy="22" r="5.2" fill="#f2c9a5"/><path d="M37 26q5 9 10 0z" fill="#fff"/><path d="M36.5 21q4-11 13-6l-2.5 6z" fill="var(--xred)"/><rect x="36.6" y="19.6" width="11.6" height="2.6" fill="#fff"/><circle cx="49.5" cy="14.6" r="2.4" fill="#fff"/><path d="M72 46H104M136 46H156" stroke="#6b4429" stroke-width="1.3" fill="none"/><g transform="translate(100 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g><g transform="translate(146 10)"><g class="lg lg2"><path d="M7 36l-3 13M23 36l4 12" stroke="#6b4429" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><g class="lg lg1"><path d="M11 36l-1 13M19 36l2 13" stroke="#8a5a3c" stroke-width="2.4" stroke-linecap="round" fill="none"/></g><ellipse cx="15" cy="30" rx="12.5" ry="7" fill="#8a5a3c"/><path d="M23 27l8-11" stroke="#8a5a3c" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="32.5" cy="14" rx="5.4" ry="3.6" fill="#8a5a3c"/><circle cx="36.6" cy="14.6" r="2" fill="var(--xred)"/><path d="M30 11l-2-8M28.4 6.5l-4-1M33 10.5l1-8M34 5.5l4-1.5" stroke="#d9a441" stroke-width="1.6" stroke-linecap="round" fill="none"/></g></svg></div>'; hd.appendChild(ln); }
