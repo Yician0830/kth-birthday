@@ -177,7 +177,9 @@ main .grphead,.xmas main .grphead{border-image:none;border-top:0;border-bottom:1
     pop.onclick = e => { if (e.target === pop || e.target.closest(".hero-skip")) closePop(); };
     pop.querySelector(".hero-go").onclick = () => {
       closePop();
-      activeGrp = g; activeCat = "全部"; activeSt = "全部"; renderChips(); renderGrid();
+      activeGrp = g; activeCat = "全部"; activeSt = "全部";
+      if (document.body.classList.contains("home") && typeof setHome === "function") setHome(false, true);   // 在首頁時先切到商品頁
+      renderChips(); renderGrid();
       document.getElementById("grid").scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     };
     const tick = () => {
