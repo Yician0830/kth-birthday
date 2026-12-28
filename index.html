@@ -2251,6 +2251,8 @@ function dueRow(x){
 // 賣家在試算表「賣家備註」欄寫的內容
 function noteBox(x){
   let ex = x.trackNo ? `<div class="trk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><div><span>寄件編號</span><b>${esc(x.trackNo)}</b></div><button type="button" class="cpbtn" data-copy="trk" data-trk="${esc(x.trackNo)}" aria-label="複製寄件編號">複製</button></div><a class="btn ghost sm trk-go" data-copy="trk" data-trk="${esc(x.trackNo)}" href="https://eservice.7-11.com.tw/e-tracking/search.aspx" target="_blank" rel="noopener">查詢貨態（編號已複製，到查詢頁貼上）</a>` : "";
+  // 賣貨便訂單編號（匯入賣貨便時寫入；一筆訂單可能有多個）
+  ex = String(x.myshipNo||"").split("\n").filter(Boolean).map(no=>`<div class="sum"><span>賣貨便訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(no)}</b><button type="button" class="cpbtn" data-copy="cm" data-cm="${esc(no)}" aria-label="複製賣貨便訂單編號">複製</button></span></div>`).join("") + ex;
   if(/已出貨|已寄出/.test(String(x.shipStatus||"")) && !/取消|已取貨|已領貨|已完成/.test(String(x.payStatus||"")+String(x.shipStatus||""))) ex += `<p class="trk-tip">📦 收到簡訊後，麻煩記得前往超商領取包裹</p>`;
   if(x.refundStatus && !(Array.isArray(x.failed) && x.failed.length)) ex += `<div class="sum"><span>退款 ${fmt(x.refundAmt||0)}</span>${pill(x.refundStatus)}</div>`;
   if(!x.sellerNote) return ex;
@@ -2585,6 +2587,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
   if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
   if(t.dataset.copy==="ono"){ copyText(t.dataset.onoText).then(ok=>{ toast(ok ? "已複製訂單編號" : "複製失敗，請長按編號手動複製"); if(ok){ const o0=t.textContent; t.textContent="已複製"; setTimeout(()=>{ t.textContent=o0; },1400); } }); return; }
+  if(t.dataset.copy==="cm"){ copyText(t.dataset.cm).then(ok=>toast(ok ? "已複製賣貨便訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.copy==="trk"){ copyText(t.dataset.trk).then(ok=>toast(ok ? "已複製寄件編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
