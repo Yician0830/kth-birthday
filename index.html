@@ -1680,9 +1680,11 @@ function cartPrice(p, items){
   const need = Number(p.deal_qty)-sameQty(p,items), u = unitPrice(p,items);
   return u<p.price ? `<s>${fmt(p.price)}</s> <b class="deal-now">${fmt(u)}　優惠價</b>` : `${fmt(p.price)}　再加 ${need} 個享優惠價`;
 }
+/* 「2026/12-1 月」→「2026 年 12 月～2027 年 1 月」 */
+const shipLabel = t => t.replace(/(\d{4})\/(\d{1,2})\s*[-~～]\s*(\d{1,2})\s*月/, (m,y,a,b) => `${y} 年 ${+a} 月～${+b<+a ? `${+y+1} 年 ` : ""}${+b} 月`);
 function payText(p){
   const b = balOf(p);
-  return b>0 ? `先扣尾款 ${fmt(b)}（到貨時在賣貨便另收）` : "先付全額，運回後再補國際運費";
+  return b>0 ? `先匯扣除 ${fmt(b)} 尾款後的金額，尾款到貨時在賣貨便支付` : "先付全額，運回後再補國際運費";
 }
 // 團標題下方：通路／站子、付款方式、官方預計出貨
 // 通路和出貨時間讀商品說明裡的「通路：」「站子：」「預計出貨：」；沒寫通路就用商品分類
@@ -1693,8 +1695,8 @@ function grpInfo(items){
   const ship = pick(/^(?:官方預計出貨(?:時間)?|預計出貨(?:時間)?)\s*[：:]\s*(.+)$/);
   const row = (k,v) => v ? `<p class="paynote"><b>${k}</b>${esc(v)}</p>` : "";
   const pre = items.filter(p=>!buyUrl(p));   // 扣掉現貨品項
-  const pay = !pre.length ? "現貨，直接到賣貨便下單付款" : pre.every(p=>p.grab) ? "先登記，買到才匯款" : `匯款（${payText(pre[0])}）`;
-  return row("通路／站子", items.every(p=>p.grab) && !pick(/^(?:通路\/站子|通路|站子)\s*[：:]\s*(.+)$/).length ? "" : shop.join("、")) + row("付款方式", pay) + row("官方預計出貨", ship.join("、"));
+  const pay = !pre.length ? "現貨，直接到賣貨便下單付款" : pre.every(p=>p.grab) ? "先登記，買到才匯款" : `匯款，${payText(pre[0])}`;
+  return row("通路／站子", items.every(p=>p.grab) && !pick(/^(?:通路\/站子|通路|站子)\s*[：:]\s*(.+)$/).length ? "" : shop.join("、")) + row("付款方式", pay) + row("官方預計出貨", ship.map(shipLabel).join("、"));
 }
 function payLine(p){ if(buyUrl(p)) return `<p class="paytag">現貨：到賣貨便下單付款</p>`; return `<p class="paytag">${p.grab ? "先登記，買到才付款" : "匯款："+payText(p)}</p>`; }
 // 釘選：試算表 pin 欄填 Y 或數字（數字小的在前）；已截止的不置頂
