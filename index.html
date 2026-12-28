@@ -3390,5 +3390,30 @@ body.has-bar .bgm-box{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
   mark();
 })();
 </script>
+<style>
+.vcard{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(33,20,58,.62);animation:vc-in .6s ease both}
+.vcard-in{width:100%;max-width:320px;box-sizing:border-box;padding:36px 24px 24px;text-align:center;background:#5B3A8E;color:#fff;border:1px solid #c9a45c;outline:6px solid #5B3A8E;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:serif}
+.vcard-in p{margin:0;line-height:1.8}
+.vcard-in .d{margin:6px 0 14px;font-size:64px;font-weight:700;line-height:1.1;color:#f0d9a0}
+.vcard-in .h{font-size:22px;font-weight:700}
+html:root:root body .vcard button:not(#_){margin-top:24px;width:100%;padding:12px;border:0!important;background:#fff!important;color:#5B3A8E!important;font:700 16px/1.4 sans-serif;cursor:pointer}
+@keyframes vc-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.vcard{animation:none}}
+</style>
+<script>
+/* ---- 生日彩蛋：12/30（台灣時間）當天第一次進站跳出；網址加 ?card=1 可預覽 ---- */
+(function(){
+  const preview = /[?&]card=1\b/.test(location.search);
+  const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei"}).format(new Date());   // 例：2026-12-30
+  let seen = false; try{ seen = localStorage.getItem("shop_vcard")===today; }catch(e){}
+  if(!preview && (!today.endsWith("-12-30") || seen)) return;
+  const el = document.createElement("div"); el.className = "vcard";
+  el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","生日祝福卡");
+  el.innerHTML = '<div class="vcard-in"><p>HAPPY V DAY</p><p class="d">12.30</p><p class="h">泰亨生日快樂 💜</p><p>謝謝你今天一起來慶祝</p><button type="button">收下祝福</button></div>';
+  document.body.append(el);
+  const b = el.querySelector("button"); b.focus({preventScroll:true});
+  b.addEventListener("click", ()=>{ el.remove(); if(!preview){ try{ localStorage.setItem("shop_vcard", today); }catch(e){} } });
+})();
+</script>
 </body>
 </html>
