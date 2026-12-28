@@ -52,14 +52,14 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="out">登出</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="grab">預購登記</button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div><div id="busy" class="m" role="status"></div>
     <div class="row chips" id="todo"></div>
   </header>
   <div id="list"></div>
   <div id="bar">
-    <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button><button id="trk">寄件編號</button><button id="rfd">退款紀錄</button></div>
+    <div class="row"><b id="cnt"></b><button id="all">全選目前清單</button><button id="none">取消選取</button><button id="note">備註</button><button id="trk">寄件編號</button><button id="rfd">退款紀錄</button><button id="oos">缺貨</button></div>
     <div class="row">
       <button class="p" data-a="paid">已付款(對帳完成)</button><select id="shipSel"><option value="">改出貨狀態…</option><option>未出貨</option><option>已到集運</option><option>運回中</option><option>到貨待下單</option><option>待出貨</option><option>已出貨</option><option>已完成</option></select><button data-a="check">待對帳</button><button data-a="issue">有問題</button><button data-a="unpaid">未付款</button>
       <button data-a="mail">寄付款確認信</button><button data-a="ordered">標記已下單</button><button data-a="unorder">取消已下單</button>
@@ -151,7 +151,7 @@ function render(){
     :'<div class="empty">沒有符合的訂單</div>';
   renderTodo();bar()}
 
-function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none";$("#rfd").style.display=sel.size===1?"":"none"}
+function bar(){$("#bar").classList.toggle("show",sel.size>0);$("#cnt").textContent=`已選 ${sel.size} 筆`;$("#note").style.display=sel.size===1?"":"none";$("#rfd").style.display=sel.size===1?"":"none";$("#oos").style.display=sel.size===1?"":"none"}
 
 const ACTS={
   paid:["adminPay",{pay:"已付款(完成對帳)"},"標記為「已付款(完成對帳)」"],
@@ -257,7 +257,7 @@ async function abnList(){
 let threads=[];
 let extra=[],todoN={msg:0,merge:0};
 function extraLine(no){const x=extra.find(e=>e.no===no);if(!x)return"";
-  return (x.track?`<div class="pc">寄件編號 ${esc(x.track)}</div>`:"")+(x.refund?`<div class="pc">${esc(x.refund)} NT$${x.amt}</div>`:"")}
+  return (x.failed||[]).map(f=>`<div class="nt" style="background:#fde8e8">${esc(f.reason)}：${esc(f.text)}</div>`).join("")+(x.track?`<div class="pc">寄件編號 ${esc(x.track)}</div>`:"")+(x.refund?`<div class="pc">${esc(x.refund)} NT$${x.amt}</div>`:"")}
 const TODO=[["check","待對帳",x=>x.check],["msg","待回覆留言"],["merge","合併申請"],["mail","確認信未寄",x=>x.mail],["refund","待退款",x=>x.refund==="待退款"||x.memo]];
 const mine=()=>new Set(orders.map(o=>o.no));
 function todoList(f){const m=mine();return extra.filter(x=>f(x)&&(sheet===ALL||m.has(x.no)))}
@@ -287,6 +287,18 @@ $("#rfd").onclick=async()=>{const nos=[...sel],x=extra.find(e=>e.no===nos[0])||{
   const amt=Number(a);if(a.trim()===""||!(amt>=0))return toast("請輸入數字");
   let st="";if(amt>0)st=confirm(`退款 NT$${amt}：已經匯給買家了嗎？\n\n確定＝已退款\n取消＝待退款`)?"已退款":"待退款";
   try{await api("adminExtraSave",{nos:nos,refund:st,amt:amt});toast(st?"已記錄："+st:"已清除退款紀錄");await loadExtra()}catch(e){toast("失敗："+e.message)}};
+let oosNo="";
+const lineAmt=t=>{const m=t.match(/ x(\d+)（(\d+)）$/);return m?m[1]*m[2]:0};
+$("#oos").onclick=()=>{
+  const o=orders.find(x=>x.no===[...sel][0]);if(!o)return;
+  const x=extra.find(e=>e.no===o.no)||{},old=x.failed||[];oosNo=o.no;
+  $("#mt").textContent=`缺貨標記　${o.no} ${o.name}`;
+  $("#mb").innerHTML=String(o.detail).split("\n").map(t=>t.trim()).filter(Boolean).map(t=>{const f=old.find(a=>a.text===t);
+    return `<div class="row" style="margin:8px 0"><label><input type="checkbox" class="oc" value="${esc(t)}"${f?" checked":""} style="min-height:0"> ${esc(t)}</label><select class="or">${["缺貨","限購","代購失敗"].map(r=>`<option${f&&f.reason===r?" selected":""}>${r}</option>`).join("")}</select></div>`}).join("")
+    +`<div class="row" style="margin-top:12px"><label class="m">應退金額 <input type="number" id="oamt" min="0" value="${x.amt||""}" style="width:120px"></label><select id="ost"><option>待退款</option><option${x.refund==="已退款"?" selected":""}>已退款</option></select><button class="p" id="osave">儲存</button></div>
+    <p class="m">金額會依勾選品項自動加總，有扣尾款或只缺一部分數量時請自己改。全部取消勾選再儲存＝清除缺貨和退款紀錄。買家查詢訂單時看得到，但<b>不會自動寄信</b>。</p>`;
+  $("#modal").hidden=false};
+$("#mb").onchange=e=>{if(e.target.classList.contains("oc"))$("#oamt").value=[...document.querySelectorAll(".oc:checked")].reduce((t,c)=>t+lineAmt(c.value),0)||""};
 const CLRE=/^\s*(?:【結案】|\[結案\]|\/結案)\s*/;
 const isCl=m=>m.from==="賣家"&&CLRE.test(String(m.text||""));
 const clNote=m=>String(m.text||"").replace(CLRE,"").trim();
@@ -324,6 +336,15 @@ async function openProgress(){
       <button class="p" data-pg="${i}">套用整團</button></div></div>`).join(""):'<div class="empty">商品表裡沒有上架中的商品</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#prog").onclick=openProgress;
+let grabs=[];
+async function openGrab(){
+  try{grabs=(await api("grabAdmin")).list;$("#mt").textContent="預購登記（等待分配）";
+    $("#mb").innerHTML=grabs.length?grabs.map((g,i)=>`<div class="c" style="cursor:default;margin:8px 0"><div class="r1"><b>${esc(g.name)}${g.opt?"｜"+esc(g.opt):""}</b><span class="tag">${g.people} 筆・共 ${g.qty} 個</span></div>
+      <div class="row" style="margin-top:6px"><label class="m">實際買到 <input type="number" id="gg${i}" min="0" step="1" inputmode="numeric" style="width:100px"> 個</label><button class="p" data-gr="${i}">分配並寄通知</button></div></div>`).join("")
+      +'<p class="m">依登記順序分配。買到的人會建立「未付款」訂單並收到匯款通知，沒買到的人也會收到信。多買的數量會自動上架到商品表。送出後無法從後台復原。</p>'
+      :'<div class="empty">目前沒有等待分配的登記</div>';
+    $("#modal").hidden=false}catch(e){toast(e.message)}}
+$("#grab").onclick=openGrab;
 // 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
 async function lockBtns(btn,fn){
   const bs=[...btn.parentNode.querySelectorAll("button")];
@@ -342,6 +363,20 @@ $("#mb").onclick=async e=>{
     if(!what.length)return toast("請先選進度或日期");
     if(!confirm(`${g.group}（${g.count} 個品項）\n${what.join("\n")}\n\n確定套用？買家網頁會跟著更新。`))return;
     return lockBtns(e.target,async()=>{const j=await api("adminProgressSave",body);toast(`已更新 ${j.n} 個品項`);await openProgress()})}
+  if(d.gr!==undefined){const g=grabs[+d.gr],v=$("#gg"+d.gr).value.trim(),got=Number(v);
+    if(v===""||!Number.isInteger(got)||got<0)return toast("請輸入實際買到的數量（整數，沒買到填 0）");
+    const extraN=got-g.qty;
+    if(!confirm(`${g.name}${g.opt?"｜"+g.opt:""}\n登記 ${g.qty} 個（${g.people} 筆），實際買到 ${got} 個\n${extraN>0?"多的 "+extraN+" 個會上架販售":extraN<0?"有 "+(-extraN)+" 個分配不到":"剛好全部分配"}\n\n確定分配並寄信？送出後無法復原。`))return;
+    return lockBtns(e.target,async()=>{toast("分配並寄信中，請勿關閉…",120000);const j=await api("grabDraw",{code:g.code,opt:g.opt,got:got});
+      toast("分配完成");alert(`處理 ${j.people} 筆，其中 ${j.win} 筆買到。`+(j.listed?`\n多的 ${j.listed} 個已上架。`:"")+(j.listError?`\n上架失敗：${j.listError}`:"")+(j.unsent.length?`\n通知信沒寄出（請私訊）：${j.unsent.join("、")}`:""));
+      await openGrab();load(sheet)})}
+  if(e.target.id==="osave"){
+    const failed=[...document.querySelectorAll(".oc")].map((c,i)=>c.checked?{text:c.value,reason:document.querySelectorAll(".or")[i].value}:null).filter(Boolean),amt=Number($("#oamt").value);
+    if(failed.length&&!(amt>0))return toast("請填寫應退金額");
+    if(!confirm(failed.length?`標記 ${failed.length} 項缺貨，${$("#ost").value} NT$${amt}？`:"清除這筆訂單的缺貨和退款紀錄？"))return;
+    return lockBtns(e.target,async()=>{const j=await api("adminExtraSave",{nos:[oosNo],failed:failed,refund:failed.length?$("#ost").value:"",amt:amt});
+      if(!j.failedSaved)throw new Error("缺貨品項沒有存到：請更新 extra-admin.gs 並重新部署");
+      $("#modal").hidden=true;toast("已儲存");await loadExtra()})}
   if(d.mg){const m=merges[+d.i];let reason="";
     if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
     if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
