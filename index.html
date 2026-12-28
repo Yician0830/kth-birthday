@@ -528,6 +528,8 @@ body::before{background:color-mix(in srgb,var(--bg) 92%,transparent)}
 .qty{border-radius:10px;border-color:var(--line)}
 form input,form select,form textarea{background:var(--surface);border-color:var(--line);border-radius:10px}
 .pay,.gift,.agree,.notice{border-radius:12px}
+.sheet .gift,.gift{margin-top:4px;padding:6px 10px;font-size:13px;line-height:1.5;border-width:1px;flex:none}
+.gift b{margin-bottom:0}
 .lmode{border-radius:10px;min-width:0;padding:8px 6px;font-size:13px;line-height:1.3;white-space:normal}
 .toast{background:var(--fg);color:var(--bg);box-shadow:none;border-radius:10px}
 .ct{border-radius:10px}
@@ -1718,7 +1720,7 @@ function giftOf(x){
 }
 function giftBox(x, title){
   const g = giftOf(x); if(!g) return "";
-  return `<div class="gift"><b>🎉 ${esc(title||"恭喜！這筆訂單獲得限定贈品")}</b>${esc(g)}<br><span class="hint">贈品會隨商品一起寄出。</span></div>`;
+  return `<div class="gift"><b>🎉 ${esc(title||"恭喜！這筆訂單獲得限定贈品")}</b>${esc(g)}<span class="hint">（隨商品一起寄出）</span></div>`;
 }
 function cartItems(){
   return Object.entries(cart).map(([k,q])=>{ const {id,opt}=splitKey(k); return {k,opt,p:products.find(x=>x.id===id),q}; }).filter(x=>x.p);
@@ -2248,11 +2250,13 @@ function dueRow(x){
   if(!due) return "";
   return `<div class="sum" style="color:var(--danger);font-weight:700"><span>付款截止時間</span><span style="text-align:right">${when(due)}<br>${due>Date.now() ? `剩 <span class="cd" data-t="${due}">${countdown(due)}</span>` : "已超過，匯款前請先聯絡我們"}</span></div>`;
 }
+// 賣貨便訂單編號（匯入賣貨便時寫入；一筆訂單可能有多個）
+function myshipRow(x){
+  return String(x.myshipNo||"").split("\n").filter(Boolean).map(no=>`<div class="sum"><span>賣貨便訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(no)}</b><button type="button" class="cpbtn" data-copy="cm" data-cm="${esc(no)}" aria-label="複製賣貨便訂單編號">複製</button></span></div>`).join("");
+}
 // 賣家在試算表「賣家備註」欄寫的內容
 function noteBox(x){
   let ex = x.trackNo ? `<div class="trk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><div><span>寄件編號</span><b>${esc(x.trackNo)}</b></div><button type="button" class="cpbtn" data-copy="trk" data-trk="${esc(x.trackNo)}" aria-label="複製寄件編號">複製</button></div><a class="btn ghost sm trk-go" data-copy="trk" data-trk="${esc(x.trackNo)}" href="https://eservice.7-11.com.tw/e-tracking/search.aspx" target="_blank" rel="noopener">查詢貨態（編號已複製，到查詢頁貼上）</a>` : "";
-  // 賣貨便訂單編號（匯入賣貨便時寫入；一筆訂單可能有多個）
-  ex = String(x.myshipNo||"").split("\n").filter(Boolean).map(no=>`<div class="sum"><span>賣貨便訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(no)}</b><button type="button" class="cpbtn" data-copy="cm" data-cm="${esc(no)}" aria-label="複製賣貨便訂單編號">複製</button></span></div>`).join("") + ex;
   if(/已出貨|已寄出/.test(String(x.shipStatus||"")) && !/取消|已取貨|已領貨|已完成/.test(String(x.payStatus||"")+String(x.shipStatus||""))) ex += `<p class="trk-tip">📦 收到簡訊後，麻煩記得前往超商領取包裹</p>`;
   if(x.refundStatus && !(Array.isArray(x.failed) && x.failed.length)) ex += `<div class="sum"><span>退款 ${fmt(x.refundAmt||0)}</span>${pill(x.refundStatus)}</div>`;
   if(!x.sellerNote) return ex;
@@ -2318,6 +2322,7 @@ function orderBlocks(o){
         <div class="sum" style="align-items:center;gap:8px"><b style="color:var(--fg)">${esc(x.orderNo)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${pill(x.payStatus)}${pill(x.shipStatus)}</span></div>
         ${orderTimeline(x)}
         ${itemsHtml(x)}
+        ${myshipRow(x)}
         ${giftOf(x)?`<p class="bonus" style="margin:0">🎁 獲得贈品：${esc(giftOf(x))}</p>`:""}
         ${orderSums(x)}
         ${dueRow(x)}
@@ -2491,6 +2496,7 @@ function showOrder(o, email){
       <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
       ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「官方未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
       ${((Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo)) ? "" : failBox(o)}
+      ${myshipRow(o)}
       ${giftBox(o, "這筆訂單有限定贈品")}
       ${noteBox(o)}
       ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
