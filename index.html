@@ -3121,6 +3121,11 @@ function renderHome(){
 @keyframes wxrain{to{transform:translateY(110vh)}}
 @keyframes wxstar{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.wx .cloud,.wx .drop{display:none}.wx .star{animation:none}}
+/* 飄落特效和天氣都走在商品方框後面 */
+html canvas.snow,html .wx{z-index:1}
+html body .grid .card,html body #home .hm-cats button{position:relative;z-index:2;background:#fff}
+html body main.wrap>#ov{z-index:2}
+html body .ov-box{position:relative;z-index:2}
 html.wx-rain canvas.snow,html.wx-rain .snowtoggle{display:none!important}   /* 下雨時不掉雪花和愛心，畫面才不會太花 */
 #wxline{display:none;margin:8px 0 0;text-align:center;font-size:13px;color:var(--muted)}
 body.home #wxline:not(:empty){display:block}
