@@ -1199,6 +1199,11 @@ html body #home .hm-cats button{border:0}
 html body #home .hm-cats button:hover{transform:none;box-shadow:none}
 html body #home .hm-cats b{letter-spacing:.06em}
 </style>
+<style>
+/* 確認訂單：姓名、信箱和下面的金額、同意事項一起捲動，手機上信箱欄位不會被擠掉 */
+#layer #orderForm{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#layer #orderForm>.sheet-b,#layer #orderForm>.sheet-f{flex:none;overflow:visible;max-height:none;min-height:auto}
+</style>
 </head>
 <body>
 <div class="topbar" id="topbar" hidden><span></span></div>
@@ -2122,9 +2127,9 @@ async function submitOrder(e){
   e.preventDefault();
   const err=$("#err"); err.textContent="";
   const name = $("#fName").value.trim();
-  if(!name){ err.textContent="請填寫姓名。"; return; }
+  if(!name){ err.textContent="請填寫姓名。"; $("#fName").focus(); $("#fName").parentNode.scrollIntoView({block:"nearest"}); err.scrollIntoView({block:"nearest"}); return; }
   const email = $("#fEmail").value.trim();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ err.textContent="請填寫正確的電子信箱。"; $("#fEmail").focus(); $("#fEmail").parentNode.scrollIntoView({block:"nearest"}); err.scrollIntoView({block:"nearest"}); return; }
   saveBuyer(name, email);
   if(!$("#fAgree").checked){ $("#agreeErr").textContent="請先勾選同意以上事項。"; $("#fAgree").focus(); return; }
   $("#agreeErr").textContent="";
