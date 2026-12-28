@@ -3350,23 +3350,52 @@ html:root:root body button.totop[hidden]:not(#_){display:none}
 .bgm-btn{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;place-items:center;padding:0;cursor:pointer;font-size:22px;line-height:1}
 html:root:root body button.bgm-btn:not(#_){width:44px;height:44px;border-radius:50%!important;border:0!important;background:#5B3A8E!important;color:#fff!important;box-shadow:0 4px 14px rgba(60,30,100,.25)!important}
 html:root:root body button.bgm-btn[aria-pressed="false"]:not(#_){background:#fff!important;color:#5B3A8E!important}
+.bgm-box{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));width:220px;height:200px;background:#000;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.bgm-box iframe{width:100%;height:100%;border:0;display:block}
+.bgm-box{animation:bgm-in 1.5s ease both}
+@keyframes bgm-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.bgm-box{animation:none}}
 body.has-bar .bgm-btn{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body.has-bar .bgm-box{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+.bgm-box{opacity:0;pointer-events:none;z-index:-1}
 </style>
 <script>
-/* ---- 背景音樂（音檔）：第一次點畫面開始播，左下角 ♪ 開關 ---- */
+/* ---- 背景音樂（YouTube）：第一次點畫面開始播，左下角 ♪ 開關 ---- */
 (function(){
-  const SRC = "bgm.mp3";   // 音檔放在 index.html 同一層；要換歌改這裡
+  const VIDEO_ID = "ipjvY1U4Lko";   // 要換歌改這裡
   const btn = document.createElement("button"); btn.type = "button"; btn.className = "bgm-btn"; btn.textContent = "♪";
   document.body.append(btn);
-  const audio = new Audio(SRC); audio.loop = true; audio.preload = "none";
-  let on = false;
+  let box = null;
   const save = v => { try{ localStorage.setItem("shop_bgm", v); }catch(e){} };
-  const mark = () => { btn.setAttribute("aria-pressed", String(on)); btn.setAttribute("aria-label", on ? "關閉背景音樂" : "播放背景音樂"); };
-  function play(){ on = true; mark(); audio.play().catch(()=>{ on = false; mark(); }); }
+  const mark = () => { btn.setAttribute("aria-pressed", String(!!box)); btn.setAttribute("aria-label", box ? "關閉背景音樂" : "播放背景音樂"); };
+  /* 音量淡入：約 4 秒從 0 到 100（iPhone 不允許網頁調音量，會直接用手機音量播） */
+  function fadeIn(el){
+    const f = el.querySelector("iframe"); let started = false, fallback = 0;
+    const send = o => f.contentWindow && f.contentWindow.postMessage(JSON.stringify(o), "https://www.youtube.com");
+    const vol = v => send({event:"command", func:"setVolume", args:[v]});
+    function ramp(){
+      if(started) return; started = true; clearTimeout(fallback); removeEventListener("message", onMsg);
+      let v = 0; const t = setInterval(()=>{ v = Math.min(100, v+4); if(!el.isConnected){ clearInterval(t); return; } vol(v); if(v===100) clearInterval(t); }, 160);
+    }
+    function onMsg(e){
+      if(e.source !== f.contentWindow) return;
+      let d; try{ d = JSON.parse(e.data); }catch(x){ return; }
+      if(d.event==="onReady") vol(0);
+      if(d.info && d.info.playerState===1){ vol(0); ramp(); }
+    }
+    addEventListener("message", onMsg);
+    f.addEventListener("load", ()=>{ send({event:"listening"}); vol(0); fallback = setTimeout(ramp, 5000); });
+  }
+  function play(){
+    if(box) return;
+    box = document.createElement("div"); box.className = "bgm-box";
+    box.innerHTML = `<iframe src="https://www.youtube.com/embed/${VIDEO_ID}?autoplay=1&loop=1&playlist=${VIDEO_ID}&playsinline=1&enablejsapi=1" title="背景音樂" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    box.setAttribute("aria-hidden","true"); box.inert = true; document.body.append(box); fadeIn(box); mark();
+  }
   const first = e => { document.removeEventListener("click", first, true); if(!btn.contains(e.target)) play(); };
   let off = false; try{ off = localStorage.getItem("shop_bgm")==="off"; }catch(e){}
   if(!off) document.addEventListener("click", first, true);
-  btn.addEventListener("click", ()=>{ document.removeEventListener("click", first, true); if(on){ on = false; audio.pause(); save("off"); mark(); } else { save("on"); play(); } });
+  btn.addEventListener("click", ()=>{ document.removeEventListener("click", first, true); if(box){ box.remove(); box = null; save("off"); mark(); } else { save("on"); play(); } });
   mark();
 })();
 </script>
