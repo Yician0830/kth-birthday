@@ -1111,6 +1111,13 @@ button,.btn,.menu button,.sertabs button,#hero,#hero span,select,input,textarea,
 .ob{border:1px solid var(--line);background:var(--surface);padding:8px 14px;font-size:14px;text-align:left;overflow-wrap:anywhere}
 .ob[aria-pressed="true"]{border-color:var(--accent);background:var(--lilac-soft);color:var(--accent);font-weight:700}
 .ob:disabled{color:var(--muted);background:var(--line);opacity:.6;cursor:not-allowed}
+.rec{margin-top:24px;border-top:1px solid var(--line);padding-top:14px;min-width:0}
+.rec h4{margin:0 0 10px;font-size:17px}
+.rec-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory}
+.rec-item{flex:0 0 140px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:0 0 10px;text-align:left;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit}
+.rec-item img,.rec-item .noimg{width:100%;aspect-ratio:1;object-fit:cover;background:var(--lilac-soft)}
+.rec-item .n{padding:0 8px;font-size:13px;line-height:1.4;height:2.8em;overflow:hidden}
+.rec-item .p{padding:0 8px;font-weight:700;color:var(--accent)}
 .pd .sheet-f .add{width:100%;min-height:46px;font-size:16px;text-align:center}
 .pd .sheet-f a.add{box-sizing:border-box;display:block}
 </style>
@@ -1690,12 +1697,26 @@ function renderGrid(){
 /* ---- 商品詳細視窗：大圖＋小縮圖、說明、款式按鈕 ---- */
 const MAX_OPT_BTNS = 8;   // 款式超過這個數量就改用下拉選單
 let pd = {id:"", opt:"", img:0};
-function openDetail(id){ pd = {id, opt:"", img:0}; drawDetail(); }
+function openDetail(id){
+  pd = {id, opt:"", img:0};
+  const b = $("#layer .pd .sheet-b"); if(b) b.scrollTop = 0;   // 從推薦點進來時回到最上面
+  drawDetail();
+}
+// 你可能也喜歡：同一團優先，再來同通路，最後其他；只推薦買得到的
+const REC_MAX = 8;
+function recHtml(p){
+  const rank = x => grpKey(x)===grpKey(p) ? 0 : shopOf(x)===shopOf(p) ? 1 : 2;
+  const list = products.filter(x=>x.id!==p.id && saleState(x)==="live" && !soldOut(x)).sort((a,b)=>rank(a)-rank(b)).slice(0,REC_MAX);
+  if(!list.length) return "";
+  return `<div class="rec"><h4>你可能也喜歡</h4><div class="rec-row">${list.map(x=>{ const im=imgsOf(x)[0];
+    return `<button type="button" class="rec-item more" data-id="${esc(x.id)}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:`<span class="noimg"></span>`}<span class="n">${esc(x.name)}</span><span class="p">${fmt(x.price)}</span></button>`; }).join("")}</div></div>`;
+}
 // 庫存或開賣狀態更新時，開著的詳細視窗跟著重畫
 function refreshDetail(){ if($("#layer .pd")) drawDetail(); }
 function drawDetail(){
   const p = products.find(x=>x.id===pd.id); if(!p){ closeLayer(); return; }
   const old = $("#layer .pd .sheet-b"), top = old ? old.scrollTop : 0;
+  const oldRow = $("#layer .rec-row"), recX = oldRow && old.dataset.id===p.id ? oldRow.scrollLeft : 0;
   const out = soldOut(p), st = saleState(p), off = out || st!=="live", url = buyUrl(p), ims = imgsOf(p);
   const opts = (hasOpts(p) && !url) ? p.options : [];
   if(!opts.some(o=>o.name===pd.opt && o.stock>0)) pd.opt = (opts.find(o=>o.stock>0)||{}).name || "";
@@ -1719,10 +1740,11 @@ function drawDetail(){
         ${CONFIG.SHOW_STOCK && !hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK ? `<p class="when">只剩 ${p.stock} 個</p>` : ""}
         ${wl}
         ${descHtml(p.description)}
-      </div></div></div>
+      </div></div>${recHtml(p)}</div>
     <div class="sheet-f">${url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>` : `<button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入購物車"}</button>`}</div>`);
   $("#layer .sheet").classList.add("pd");
-  $("#layer .pd .sheet-b").scrollTop = top;
+  const body = $("#layer .pd .sheet-b"); body.scrollTop = top; body.dataset.id = p.id;
+  const row = $("#layer .rec-row"); if(row) row.scrollLeft = recX;
   const s = $("#pdOpt"); if(s) s.onchange = ()=>{ pd.opt = s.value; };
 }
 /* 同一列的圖片區等高：以該列「最高」的圖為準，其餘圖片放大填滿（超出的邊緣裁掉） */
