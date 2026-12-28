@@ -2492,56 +2492,31 @@ async function submitPayReport(){
     showOrder(o, email);
   }catch(ex){ btn.disabled = false; btn.textContent = "送出匯款回報"; err.textContent = friendlyErr(ex.message, "目前送出人數很多，請稍後再試一次"); }
 }
-// 訂單頁最上面的一句結論：現在到哪了、要不要做什麼
-function orderHead(o, eta){
-  const pay = String(o.payStatus||""), ship = String(o.shipStatus||""), none = "目前不需要做任何事";
-  const hasUrl = urlsOf(o).length > 0;
-  let t, d = none, act = false;
-  if(/取消/.test(pay+ship)){ t = "這筆訂單已取消"; d = "有疑問請聯絡我們"; }
-  else if(/有問題/.test(pay)){ t = "帳款有問題"; d = "請聯絡我們確認"; act = true; }
-  else if(/未付款/.test(pay)){ t = "還沒付款"; d = "請在期限內匯款 " + fmt(o.payNow); act = true; }
-  else if(/待對帳/.test(pay)){ t = "已收到匯款回報，對帳中"; }
-  else if(/已領貨|已取貨|已完成/.test(ship)){ t = "訂單完成"; d = "謝謝你的訂購"; }
-  else if(/已出貨|已寄出|已送達/.test(ship)){ t = "商品已寄出"; d = "收到簡訊後，記得到超商取貨"; }
-  else if(/待出貨/.test(ship)){ t = "賣貨便已下單，等賣家寄出"; }
-  else if(hasUrl && o.early){ t = "可以提早到賣貨便下單了"; d = "商品還沒到貨，請點下方按鈕下單"; act = true; }
-  else if(hasUrl){ t = /部分/.test(ship) ? "部分商品到貨了" : "商品到貨了"; d = "請到賣貨便下單"; act = true; }
-  else if(/到貨/.test(ship) && !/未到貨|尚未到貨/.test(ship)){ t = "商品陸續到貨中"; d = "可以下單時會再通知你"; }
-  else if(/已下單/.test(String(o.procure||""))){ t = "代購中，等待到貨"; }
-  else { t = "已付款，等待統一下單"; }
-  if(eta && !act) d = eta + "，" + d;
-  return `<div style="border-left:4px solid ${act?"var(--danger)":"var(--accent)"};padding:2px 0 2px 12px"><p style="margin:0;font-size:20px;font-weight:700;line-height:1.4;color:var(--fg)">${esc(t)}</p><p style="margin:4px 0 0;font-size:13px">${esc(d)}</p></div>`;
-}
 function showOrder(o, email){
   shownOrder = {o, email};
   const nl = orderNosFor(o, email), nos = nl.nos;
-  const multi = Array.isArray(o.orders) && (o.orders.length>1 || (o.orders.length===1 && o.orders[0].orderNo!==o.orderNo));
-  const tl = multi ? "" : orderTimeline(o);
-  const eta = (tl.match(/預計 [^<・]*到貨/) || [""])[0];
-  const unpaid = /未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""));
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
-    <div class="sheet-b" style="display:flex;flex-direction:column;gap:10px;padding-top:16px">
-      ${multi ? "" : orderHead(o, eta)}
-      ${tl.replace(/<p class="tlcap[^"]*">[\s\S]*?<\/p>/, "")}
-      ${multi ? "" : failBox(o)}
-      ${unpaid ? `<div class="pay"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
+    <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
+      ${(Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo) ? "" : orderTimeline(o)}
+      <div class="sum"><span>訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(o.orderNo)}</b><button type="button" class="cpbtn" data-copy="ono" data-ono-text="${esc(o.orderNo)}" aria-label="複製訂單編號">複製</button></span></div>
+      <div class="sum"><span>訂購人</span><span>${esc(o.name||"—")}</span></div>
+      <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
+      <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
       ${dueRow(o)}
+      <div class="sum"><span>出貨狀態</span>${pill(o.shipStatus)}</div>
+      ${/未出貨/.test(String(o.shipStatus||"")) && !/取消/.test(String(o.payStatus||"")) ? `<p class="hint" style="margin:0">「官方未出貨」是正常的：商品還在代購、運送中，到貨後會通知你到賣貨便下單，目前不需要任何動作。</p>` : ""}
+      ${((Array.isArray(o.orders) && o.orders.length>1) || (Array.isArray(o.orders) && o.orders.length===1 && o.orders[0].orderNo!==o.orderNo)) ? "" : failBox(o)}
+      ${myshipRow(o)}
+      ${giftBox(o, "這筆訂單有限定贈品")}
+      ${noteBox(o)}
+      ${(/未付款/.test(String(o.payStatus||"")) && !/取消/.test(String(o.payStatus||"")+String(o.shipStatus||""))) ? `<div class="pay" style="margin-top:8px"><b style="color:var(--danger)">這筆訂單尚未付款，請匯款 ${fmt(o.payNow)}</b>\n\n${esc(payInfo(orderTime(o.time), getOrders().find(x=>x.no===o.orderNo)))}</div>${copyAcctBtn()}${CONFIG.PAYMENT_FORM_URL?`<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(CONFIG.PAYMENT_FORM_URL)}" target="_blank" rel="noopener">填寫匯款回報表單</a>`:""}` : ""}
       ${payReportBox(o, email)}
       ${mergeNotice(o, email)}
       ${sellerBox(o, nos, nl)}
-      ${multi ? "" : myshipRow(o)}
-      ${noteBox(o)}
-      <div class="sum"><span>訂單編號</span><span class="onorow"><b style="color:var(--fg)">${esc(o.orderNo)}</b><button type="button" class="cpbtn" data-copy="ono" data-ono-text="${esc(o.orderNo)}" aria-label="複製訂單編號">複製</button></span></div>
-      <div class="sum"><span>付款狀態</span>${pill(o.payStatus)}</div>
-      ${orderBlocks(o)}
-      ${giftBox(o, "這筆訂單有限定贈品")}
       ${mergeBox(o, email)}
-      <details class="tlmore"><summary>訂單詳情</summary>
-        <div class="sum"><span>訂購人</span><span>${esc(o.name||"—")}</span></div>
-        <div class="sum"><span>下單時間</span><span>${esc(o.time)}</span></div>
-      </details>
+      ${orderBlocks(o)}
     </div>
-    <div class="sheet-f"><button class="btn ghost sm" data-act="lookup">查詢其他訂單</button></div>`);
+    <div class="sheet-f"><button class="btn ghost" data-act="lookup">查詢其他訂單</button><button class="btn" data-act="close">關閉</button></div>`);
 }
 
 /* ---- 有貨通知（候補） ---- */
