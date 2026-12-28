@@ -3316,9 +3316,18 @@ html body .grid .add:not(:disabled){background:#5B3A8E;color:#fff;border:1px sol
 html body .grid .add:not(:disabled):hover{background:#472C72;border-color:#472C72;color:#fff}
 </style>
 <style>
-/* 圓角統一成直角；輪播圓點、時間軸點、雪花與天氣圖形保留原形 */
-html:root body *:not(.dots i,.tl8 li i,.snowbit,.pin,.wx,.wx *),
-html:root body #home .hm-cats :is(button,img,em,.hm-no){border-radius:0!important}
+/* 全站圓角（比照另一個網頁：卡片 20、按鈕 14、輸入框 12、標籤膠囊形） */
+html:root body :is(button,.btn,.cpbtn,.lk-links a,#foot a){border-radius:14px!important}
+html:root body :is(select,input,textarea){border-radius:12px!important}
+html:root body :is(.thumb,.card,.sheet,.ov-box,.ov-row,.ov-gh,.desc,#hero){border-radius:20px!important}
+html:root body .thumb{overflow:hidden}
+html:root body :is(.tag,.cart-btn .n,.sertabs button,#home .hm-cats em){border-radius:999px!important}
+html:root body #home .hm-cats :is(button,img,.hm-no){border-radius:20px!important}
+/* 縮小留白 */
+html body #home .hm-cats{gap:10px;margin-top:14px}
+html body #home .hm-cats button{padding:4px 4px 0}
+html body #home .hm-cats b{margin:8px 0}
+html body .grid{gap:22px 12px}
 </style>
 <style>
 /* 按鈕與輸入框小圓角；想更圓或更方，改這裡的數字 */
