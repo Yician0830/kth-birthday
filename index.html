@@ -3166,5 +3166,12 @@ body.home #wxline:not(:empty){display:block}
   load(); setInterval(load, 30*60000);
 })();
 </script>
+<style>
+/* BTS 紫點綴：目前分頁、購物車數量、加入按鈕 */
+html body .menu button[aria-current="page"],html body .sertabs button[aria-pressed="true"]{color:#5B3A8E;border-bottom-color:#5B3A8E}
+html body .acts #openCart .n{background:#5B3A8E;color:#fff}
+html body .grid .add:not(:disabled){background:#5B3A8E;color:#fff;border:1px solid #5B3A8E}
+html body .grid .add:not(:disabled):hover{background:#472C72;border-color:#472C72;color:#fff}
+</style>
 </body>
 </html>
