@@ -996,7 +996,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 /* ===== 積雪：開團一覽與搜尋框上緣，隨飄雪時間慢慢變厚（--snow 由程式設定 0～1） ===== */
 .winter .ov-box,.winter .searchbox{position:relative}
 .winter.snowing .ov-box::before,.winter.snowing .searchbox::before{content:"";position:absolute;left:-3px;right:-3px;top:-18px;height:30px;pointer-events:none;z-index:2;
-  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%2030%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2021C0%2012%2014%209%2030%2011C48%203%2078%202%20100%209C122%204%20140%208%20158%2010C182%201%20222%200%20244%208C268%205%20286%203%20308%209C332%202%20366%204%20380%2011C392%2010%20400%2013%20400%2021C392%2023%20384%2019%20374%2020C368%2021%20368%2027%20361%2027C354%2027%20355%2020%20346%2019C318%2017%20300%2022%20270%2020C258%2019%20258%2025%20250%2025C242%2025%20243%2019%20232%2019C200%2017%20176%2022%20140%2020C128%2019%20128%2029%20119%2029C110%2029%20112%2020%20100%2019C76%2017%2060%2022%2040%2020C32%2019%2032%2025%2025%2025C18%2025%2018%2019%2012%2020C8%2021%203%2023%200%2021Z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 2px 2px rgba(95,75,160,.38));
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%2030%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2021C0%2012%2014%209%2030%2011C48%203%2078%202%20100%209C122%204%20140%208%20158%2010C182%201%20222%200%20244%208C268%205%20286%203%20308%209C332%202%20366%204%20380%2011C392%2010%20400%2013%20400%2021C392%2023%20384%2019%20374%2020C368%2021%20368%2027%20361%2027C354%2027%20355%2020%20346%2019C318%2017%20300%2022%20270%2020C258%2019%20258%2025%20250%2025C242%2025%20243%2019%20232%2019C200%2017%20176%2022%20140%2020C128%2019%20128%2029%20119%2029C110%2029%20112%2020%20100%2019C76%2017%2060%2022%2040%2020C32%2019%2032%2025%2025%2025C18%2025%2018%2019%2012%2020C8%2021%203%2023%200%2021Z%22%20fill%3D%22%23f0f7fe%22/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 1px 1px rgba(110,160,220,.1));
   transform-origin:50% 18px;transform:scaleY(var(--snow,.15));transition:transform 1s linear}
 .winter.snowing #ov{padding:18px 4px 0}
 .winter.snowing .ov-box+.ov-box{margin-top:26px}
@@ -1016,7 +1016,7 @@ html body .acts #openCart .n{background:var(--accent);color:var(--accent-fg)}
 @keyframes sbgo{from{left:0}}
 /* 撥雪：程式用遮罩挖掉撥過的地方 */
 .winter.snowing .searchbox::before{-webkit-mask-image:var(--brush,none);mask-image:var(--brush,none)}
-.snowbit{position:fixed;z-index:9;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(95,75,160,.6);pointer-events:none}
+.snowbit{position:fixed;z-index:9;width:7px;height:7px;border-radius:50%;background:#e8f3fd;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.sb-road i,.sb-road span{animation:none}}
 .tlmore summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);padding:6px 0}
 .tlmore .tl{overflow-x:clip}
@@ -1157,8 +1157,7 @@ html:root:root{--bg:#fff;--surface:#fff;--fg:#111;--muted:#6b6b6b;--line:#e4e4e4
   --font-display:"Playfair Display","Noto Serif TC",Georgia,serif;--font-serif:"Playfair Display","Noto Serif TC",Georgia,serif}
 html body{background:#fff}
 /* 裝飾收起來 */
-html .ov-box::before,html .searchbox::before,
-html canvas.snow,html .snowtoggle,html.bday header.top::after,html.bday .brand::after{display:none!important}
+html.bday header.top::after,html.bday .brand::after{display:none!important}
 html header.top{border-bottom:2px solid #111;background:#fff}
 html .brand{font-family:var(--font-serif);letter-spacing:.06em}
 html body .menu{justify-content:center;gap:4px 34px;border-bottom:1px solid var(--line)}
@@ -2903,7 +2902,7 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   function size(){
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n = Math.round(Math.min(64, Math.max(18, W/22)) * (bday ? .45 : 1));
+    const n = Math.round(Math.min(64, Math.max(18, W/22)));
     while(flakes.length < n) flakes.push(mk(true));
     flakes.length = n;
   }
@@ -2915,13 +2914,14 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
       f.y += f.v*dt*(.6+f.r/3); f.s += dt*f.w; f.x += Math.sin(f.s)*12*dt;
       if(f.y > H+10){ Object.assign(f, mk(false)); f.x = Math.random()*W; }
       ctx.globalAlpha = f.a;
-      if(bday){   // 紫、金兩色小愛心
+      if(bday && f.w > .95){   // 生日版：雪花中混一些紫、金小愛心
         const k = (7 + f.r*2.5)/24;
-        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(k, k); ctx.rotate(Math.sin(f.s)*.3); ctx.fillStyle = f.w > .8 ? "#c9a45c" : "#8a63d8"; ctx.fill(heart); ctx.restore();
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(k, k); ctx.rotate(Math.sin(f.s)*.3); ctx.fillStyle = f.w > 1.08 ? "#c9a45c" : "#8a63d8"; ctx.fill(heart); ctx.restore();
         continue;
       }
-      ctx.fillStyle = "rgba(120,100,190,.22)"; ctx.beginPath(); ctx.arc(f.x,f.y,f.r+1.1,0,6.283); ctx.fill();   // 淡紫外圈，白雪在淺色背景上才看得到
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,6.283); ctx.fill();
+      const R = 2.5 + f.r*1.8; ctx.globalAlpha = .9; ctx.strokeStyle = "#dbebfb"; ctx.lineWidth = 1.3; ctx.beginPath();   // 冰藍色六角雪花，白底上看得清楚
+      for(let k=0;k<3;k++){ const g = f.s*.3 + k*1.047, x = Math.cos(g)*R, y = Math.sin(g)*R; ctx.moveTo(f.x-x, f.y-y); ctx.lineTo(f.x+x, f.y+y); }
+      ctx.stroke();
     }
   }
   function start(){ if(!raf && enabled && !document.hidden){ last = performance.now(); raf = requestAnimationFrame(tick); } }
