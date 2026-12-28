@@ -3121,6 +3121,7 @@ function renderHome(){
 @keyframes wxrain{to{transform:translateY(110vh)}}
 @keyframes wxstar{50%{opacity:.2}}
 @media (prefers-reduced-motion:reduce){.wx .cloud,.wx .drop{display:none}.wx .star{animation:none}}
+html.wx-rain canvas.snow,html.wx-rain .snowtoggle{display:none!important}   /* 下雨時不掉雪花和愛心，畫面才不會太花 */
 #wxline{display:none;margin:8px 0 0;text-align:center;font-size:13px;color:var(--muted)}
 body.home #wxline:not(:empty){display:block}
 </style>
@@ -3138,6 +3139,7 @@ body.home #wxline:not(:empty){display:block}
   const rand = (a,b) => a + Math.random()*(b-a);
   function draw(kind, night, info){
     layer.innerHTML = "";
+    document.documentElement.classList.toggle("wx-rain", kind==="rain");
     if(kind==="rain") for(let i=0;i<60;i++) add("drop", `left:${rand(0,100)}%;animation-duration:${rand(.8,1.4)}s;animation-delay:${-rand(0,1.4)}s`);
     if(kind==="rain" || kind==="cloudy") for(let i=0;i<4;i++) add("cloud", `left:0;top:${90+i*130}px;animation-duration:${rand(60,100)}s;animation-delay:${-rand(0,90)}s`);
     if(kind==="sunny" && !night) add("sun");
