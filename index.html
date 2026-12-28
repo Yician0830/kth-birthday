@@ -1089,6 +1089,8 @@ button,.btn,.menu button,.sertabs button,#hero,#hero span,select,input,textarea,
 .sertabs button[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
 .sertabs:not([hidden])+.grphead{margin-top:6px;border-top:0;border-image:none}
 #home .hm-cats img{background:var(--surface)}   /* 透明背景的商品圖：首頁分類方塊用白底 */
+.pin{position:absolute;right:10px;top:10px;z-index:2;width:30px;height:30px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font-size:15px;pointer-events:none}
+.pin-h{margin:22px 0 0;font-size:17px;text-align:center}
 </style>
 </head>
 <body>
@@ -1335,7 +1337,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, deal_qty:Number(o.deal_qty)||0, deal_price:Number(o.deal_price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", shop:String(o.shop||o["通路"]||"").trim(), status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), bonus:o.bonus||"", eta:o.eta||o["預計到貨"]||o.arrival||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty), bonusTotal:(o.bonus_total===undefined||o.bonus_total==="")?((o["贈品總數"]===undefined||o["贈品總數"]==="")?null:Number(o["贈品總數"])):Number(o.bonus_total)
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), pin:String(o.pin||o["釘選"]||"").trim(), bonus:o.bonus||"", eta:o.eta||o["預計到貨"]||o.arrival||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty), bonusTotal:(o.bonus_total===undefined||o.bonus_total==="")?((o["贈品總數"]===undefined||o["贈品總數"]==="")?null:Number(o["贈品總數"])):Number(o.bonus_total)
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -1559,9 +1561,15 @@ function grpInfo(items){
   return row("通路／站子", items.every(p=>p.grab) && !pick(/^(?:通路\/站子|通路|站子)\s*[：:]\s*(.+)$/).length ? "" : shop.join("、")) + row("付款方式", pay) + row("官方預計出貨", ship.join("、"));
 }
 function payLine(p){ if(buyUrl(p)) return `<p class="paytag">現貨：到賣貨便下單付款</p>`; return `<p class="paytag">${p.grab ? "先登記，買到才付款" : "匯款："+payText(p)}</p>`; }
+// 釘選：試算表 pin 欄填 Y 或數字（數字小的在前）；已截止的不置頂
+function pinRank(p){
+  const v = String(p.pin||"");
+  if(!v || /^(n|no|否|false|0)$/i.test(v) || stOf(p)==="已截止") return 1e9;
+  return Number(v) > 0 ? Number(v) : 1e6;
+}
 function renderOverview(){
   const rank = {"開團中":0,"即將開賣":1,"已售完":2,"已截止":3};
-  const all = products.map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
+  const all = products.map((p,i)=>[p,i]).sort((a,b)=>pinRank(a[0])-pinRank(b[0])||rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   const el = $("#ov"); el.hidden = all.every(p=>buyUrl(p));   // 現貨不列在開團一覽
   if(!all.length) return;
   const row = (p,sub)=>{
@@ -1609,7 +1617,7 @@ function renderGrid(){
   ["#ov","#chips","#stChips"].forEach(id=>{ $(id).style.display = kw ? "none" : ""; });
   $("#empty").textContent = kw ? "找不到符合的商品，換個關鍵字試試。" : "目前沒有符合的商品。";
   const list = products.filter(p=> kw ? hit(p) : (activeCat==="全部"||p.category===activeCat) && (activeSt==="全部"||stOf(p)===activeSt) && (!activeGrp||grpKey(p)===activeGrp))
-    .map((p,i)=>[p,i]).sort((a,b)=>rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
+    .map((p,i)=>[p,i]).sort((a,b)=>pinRank(a[0])-pinRank(b[0])||rank[stOf(a[0])]-rank[stOf(b[0])]||a[1]-b[1]).map(x=>x[0]);
   $("#empty").hidden = list.length>0;
   $("#grid").classList.toggle("few", list.length<=2);
   renderSeries(grp);
@@ -1644,7 +1652,7 @@ function renderGrid(){
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
       : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
     return `<article class="card${(st==="ended"||out)?" ended":""}" id="card-${esc(p.id)}">
-      <div class="thumb">${img}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag||url?`<span class="tag">${esc(p.tag||"現貨")}</span>`:"")}</div>
+      <div class="thumb">${img}${pinRank(p)<1e9?'<span class="pin" title="釘選商品">📌</span>':""}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag||url?`<span class="tag">${esc(p.tag||"現貨")}</span>`:"")}</div>
       <div class="info"><span class="cat">${esc(shopOf(p))}</span><h3 class="name">${esc(p.name)}</h3>
       ${stageBar(p)}
       ${descHtml(p.description, sameShip)}
@@ -2876,7 +2884,9 @@ function renderHome(){
   const pic = p => p && imgsOf(p)[0] ? `<img src="${esc(imgsOf(p)[0])}" alt="" loading="lazy">` : '<i class="hm-no"></i>';
   const live = products.filter(p=>stOf(p)==="開團中"), soon = products.filter(p=>stOf(p)==="即將開賣");
   const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; const label = st==="開團中" && all.every(x=>buyUrl(x)) ? "現貨" : st; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${label}</em><b>${esc(c)}</b></button>`; }).join("");
-  home.innerHTML = `<div class="hm-cats">${tiles}</div>`;
+  const pins = products.filter(p=>pinRank(p)<1e9).sort((a,b)=>pinRank(a)-pinRank(b));
+  const pinHtml = pins.length ? `<h2 class="pin-h">📌 釘選商品</h2><div class="hm-cats">${pins.map(p=>`<button type="button" data-item="${esc(p.id)}">${pic(p)}<em class="${stOf(p)==="開團中"?"on":""}">${stOf(p)}</em><b>${esc(p.name)}</b></button>`).join("")}</div>` : "";
+  home.innerHTML = pinHtml + `<div class="hm-cats">${tiles}</div>`;
 }
 (function(){
   const openGroup = g => { activeGrp = g; activeCat = "全部"; activeSt = "全部"; setHome(false, document.body.classList.contains("home")); renderChips(); renderGrid(); };
