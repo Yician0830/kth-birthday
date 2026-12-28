@@ -1201,6 +1201,7 @@ html body #home .hm-cats b{letter-spacing:.06em}
 </style>
 </head>
 <body>
+<div class="topbar" id="topbar" hidden><span></span></div>
 <header class="top"><div class="bar">
   <h1 class="brand" id="brand">BTS周邊代購/販售</h1>
   <div class="acts"><button class="cart-btn" id="openNotice" aria-label="常見問題" title="常見問題"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>FAQ</span></button><button class="cart-btn" id="openWish" aria-label="許願" title="許願"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup" aria-label="查詢訂單" title="查詢訂單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>查詢訂單</span></button>
@@ -1245,7 +1246,11 @@ const CONFIG = {
   // 首頁輪播大圖：一行一張 { img:"圖片網址", grp:"點了要開的團名（可留空）" }；留空陣列＝自動用開團中商品的圖
   BANNERS: [],
   // 首頁公告跑馬燈：一行一則，例如 "2026/12/29 訂單通知上線囉"；留空陣列就不顯示
-  NEWS: [],
+  // 「公告」分頁發布成 CSV 的網址（欄位：位置、內容、顯示）；留空就用下面兩行的文字
+  NEWS_CSV_URL: "",
+  NEWS: ["2026/12/29 訂單通知上線囉", "2026/12/29 常見問題 FAQ 上線囉"],
+  // 網頁最上方公告：一行一則，淡出淡入輪流顯示；留空陣列就不顯示
+  TOPBAR: ["🎈 所有團皆需下單後先匯款", "⭐ 下單前請先詳閱右上角「FAQ」"],
   WEATHER_URL: "https://script.google.com/macros/s/AKfycbwXzz9tnlWgmplTHi7ZDEf2OOFbij0vYpt5X2rIaiZ_ySLH5OIvLoq6jZGL5lG5Zvzu/exec",   // 臺北天氣的 Apps Script 網址（結尾 /exec）；留空就不顯示天氣特效
   XMAS: "auto",                  // 聖誕節裝飾（飄雪、聖誕帽、燈串）："auto"＝12/1～12/25 自動出現；"on"＝一直開；"off"＝關閉
   BALANCE: 20,                   // 預設先扣的尾款（元）；試算表 balance 欄可每個團各自設定（填 0＝這個團先匯全額）
@@ -3038,7 +3043,7 @@ function homeTop(){
   }
   const slide = b => b.p ? `<button type="button" class="hb-s" data-item="${esc(b.p.id)}" aria-label="${esc(grpKey(b.p))}"><img src="${esc(b.img)}" alt=""></button>` : `<div class="hb-s"><img src="${esc(b.img)}" alt=""></div>`;
   const banner = list.length ? `<div class="hb"><div class="hb-t">${list.map(slide).join("")}</div>${list.length>1 ? `<div class="hb-d">${list.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>` : ""}</div>` : "";
-  const news = CONFIG.NEWS.length ? `<p class="hn"><em>新</em><span>${esc(CONFIG.NEWS[0])}</span><small>1/${CONFIG.NEWS.length}</small></p>` : "";
+  const news = CONFIG.NEWS.length ? `<p class="hn"><em>新</em><span class="hn-v">${newsLine(_newsI % CONFIG.NEWS.length)}</span><small>${_newsI % CONFIG.NEWS.length + 1}/${CONFIG.NEWS.length}</small></p>` : "";
   return banner + news;
 }
 // 首頁橫向商品列：tag 欄含「熱銷」的商品排名顯示；沒有的話改列開團中／即將開賣
@@ -3049,8 +3054,62 @@ function homeRail(){
   return `<h2>${hot.length ? "👑 熱銷商品 TOP "+list.length : "正在開團"}</h2><div class="hr">${list.map((p,i)=>{ const im = imgsOf(p)[0];
     return `<button type="button" data-item="${esc(p.id)}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<i class="hm-no"></i>'}${hot.length?`<i class="hr-n">${i+1}</i>`:""}<b>${esc(p.name)}</b><strong>${fmt(p.price)}</strong><span>${esc(soldOut(p) ? "已售完" : stOf(p))}</span></button>`; }).join("")}</div>`;
 }
-// 輪播每 4 秒換一張、公告輪流顯示
+// 公告：開頭是日期就顯示成灰色
+function newsLine(i){
+  const m = String(CONFIG.NEWS[i]).match(/^(\d{4}\/\d{1,2}\/\d{1,2})\s*(.*)$/);
+  return `<span>${m ? `<i>${m[1]}</i> ${esc(m[2])}` : esc(CONFIG.NEWS[i])}</span>`;
+}
+const calm = ()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 最上方公告：淡出→換字→淡入
+let _topI = 0;
+function showTop(){
+  const bar = document.querySelector("#topbar"), list = CONFIG.TOPBAR;
+  bar.hidden = !list.length;
+  if(list.length) bar.firstElementChild.textContent = list[_topI % list.length];
+}
+showTop();
+setInterval(()=>{
+  if(document.hidden || CONFIG.TOPBAR.length < 2) return;
+  const t = document.querySelector("#topbar span");
+  t.classList.add("out");
+  setTimeout(()=>{ _topI++; showTop(); t.classList.remove("out"); }, calm() ? 0 : 300);
+}, 3500);
+// 從試算表「公告」分頁讀公告；讀不到就保留原本的文字
+async function loadNews(){
+  if(!CONFIG.NEWS_CSV_URL) return;
+  try{
+    const res = await fetch(CONFIG.NEWS_CSV_URL, {cache:"no-store"});
+    if(!res.ok) return;
+    const rows = parseCSV((await res.text()).replace(/^\uFEFF/, ""));
+    const head = (rows.shift() || []).map(h=>h.trim());
+    const pos = head.indexOf("位置"), txt = head.indexOf("內容"), on = head.indexOf("顯示");
+    if(pos < 0 || txt < 0) return;   // 欄位不對（可能發布錯分頁）就不顯示
+    const pick = where => rows.filter(r=>(r[pos]||"").trim()===where && (r[txt]||"").trim() && !/^(false|否)$/i.test((r[on]||"").trim())).map(r=>r[txt].trim());
+    const top = pick("上方"), news = pick("下方");
+    const changed = String(news) !== String(CONFIG.NEWS);
+    CONFIG.TOPBAR = top; CONFIG.NEWS = news; showTop();
+    if(changed){ _newsI = 0; renderHome(); }
+  }catch(e){}
+}
+setTimeout(loadNews, 0);
+setInterval(()=>{ if(!document.hidden) loadNews(); }, 300000);
+// 橫幅下方公告：舊的往上滑出、新的從下面滑進來
 let _newsI = 0;
+setInterval(()=>{
+  const n = document.querySelector("#home .hn");
+  if(!n || CONFIG.NEWS.length<2 || document.hidden || !document.body.classList.contains("home")) return;
+  const box = n.querySelector(".hn-v");
+  _newsI = (_newsI+1) % CONFIG.NEWS.length;
+  n.querySelector("small").textContent = `${_newsI+1}/${CONFIG.NEWS.length}`;
+  const old = box.lastElementChild;
+  box.insertAdjacentHTML("beforeend", newsLine(_newsI));
+  const cur = box.lastElementChild;
+  if(calm() || !cur.animate){ while(box.children.length>1) box.firstElementChild.remove(); return; }
+  const o = {duration:350, easing:"ease-in-out", fill:"forwards"};
+  cur.animate([{transform:"translateY(100%)"},{transform:"translateY(0)"}], o);
+  old.animate([{transform:"translateY(0)"},{transform:"translateY(-100%)"}], o).onfinish = ()=>old.remove();
+}, 4000);
+// 輪播每 4 秒換一張
 setInterval(()=>{
   if(document.hidden || !document.body.classList.contains("home")) return;
   const t = document.querySelector("#home .hb-t");
@@ -3058,8 +3117,6 @@ setInterval(()=>{
     const i = (Math.round(t.scrollLeft/t.clientWidth)+1) % t.children.length;
     t.scrollTo({left:i*t.clientWidth, behavior:"smooth"});
   }
-  const n = document.querySelector("#home .hn");
-  if(n && CONFIG.NEWS.length>1){ _newsI = (_newsI+1) % CONFIG.NEWS.length; n.querySelector("span").textContent = CONFIG.NEWS[_newsI]; n.querySelector("small").textContent = `${_newsI+1}/${CONFIG.NEWS.length}`; }
 }, 4000);
 document.addEventListener("scroll", e=>{
   const t = e.target; if(!t.classList || !t.classList.contains("hb-t")) return;
@@ -3268,6 +3325,15 @@ html body #home .hr button{flex:0 0 42%;max-width:220px;scroll-snap-align:start;
 #home .hr i.hr-n{position:absolute;top:8px;left:8px;width:28px;height:28px;border-radius:50%;background:#5B3A8E;color:#fff;font-style:normal;font-weight:700;font-size:14px;display:grid;place-items:center}
 #home .hr b{width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #home .hr strong{padding:0 12px;color:#5B3A8E;font-size:17px}
+/* 公告切換 */
+.topbar{margin:0 -16px;background:#111;color:#fff;text-align:center;font-size:13px;line-height:20px;padding:8px 12px}
+.topbar[hidden]{display:none}
+.topbar span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
+.topbar span.out{opacity:0}
+@media (min-width:900px){.topbar{margin:0 calc(-1 * max(24px,env(safe-area-inset-left,0px)))}}
+#home .hn span.hn-v{position:relative;height:22px;line-height:22px;overflow:hidden}
+#home .hn .hn-v>span{position:absolute;inset:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#home .hn .hn-v i{font-style:normal;color:#888;margin-right:4px}
 </style>
 </body>
 </html>
