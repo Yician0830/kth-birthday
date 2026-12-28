@@ -3371,7 +3371,7 @@ html:root:root body button.bgm-btn[aria-pressed="false"]:not(#_){background:#fff
 @media (prefers-reduced-motion: reduce){.bgm-box{animation:none}}
 body.has-bar .bgm-btn{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 body.has-bar .bgm-box{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
-.bgm-box{opacity:0;pointer-events:none;z-index:-1}
+.bgm-box{animation:none!important;opacity:0!important;visibility:visible;left:-9999px!important;pointer-events:none;z-index:-1}
 </style>
 <script>
 /* ---- 背景音樂（YouTube）：第一次點畫面開始播，左下角 ♪ 開關 ---- */
