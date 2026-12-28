@@ -867,6 +867,17 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 .btn.lastq{width:100%;margin-top:12px;border-radius:0;letter-spacing:.04em}
 .ohist.last{border-color:var(--accent);color:var(--accent);font-weight:700}
 .card.ended .thumb img{opacity:.45;filter:grayscale(.75);transition:opacity .25s,filter .25s}
+.ov-closed>summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;min-height:44px}
+.ov-closed>summary::-webkit-details-marker{display:none}
+.ov-closed>summary h2{font-size:16px;margin:0;color:var(--muted)}
+.ov-closed>summary span{font-size:13px;color:var(--muted);text-decoration:underline}
+/* 到貨狀態彩色標籤 */
+.pgbox .pg-t span{display:inline-block;padding:1px 10px;border-radius:99px}
+.pgbox.st0 .pg-t span{background:#5f6673!important;color:#fff!important}
+.pgbox.st1 .pg-t span{background:#8a5a00!important;color:#fff!important}
+.pgbox.st2 .pg-t span{background:#1f5fa8!important;color:#fff!important}
+.pgbox.st3 .pg-t span{background:#6b3fa0!important;color:#fff!important}
+.pgbox.st4 .pg-t span{background:#22743f!important;color:#fff!important}
 .card.ended .name{color:var(--muted)}
 .card.ended:hover .thumb img{opacity:.9;filter:none}
 /* 限量贈品剩餘量條 */
@@ -1647,7 +1658,7 @@ function stageBar(p){
   if(!p.progress || p.progress==="開團中") return "";   // 「開團中」從卡片本身（能不能按「加入」）就看得出來，不重複顯示
   const i = stageIdx(p);
   const dots = i<0 ? "" : `<div class="pg" role="img" aria-label="進度：${esc(p.progress)}">${CONFIG.STAGES.map((s,k)=>`<i class="${k<i?"ok":k===i?"now":""}"></i>`).join("")}</div>`;
-  return `<div class="pgbox">${dots}<p class="pg-t"><span>${esc(p.progress)}</span>${i>=0?`<em>${i+1} / ${CONFIG.STAGES.length}</em>`:""}</p></div>`;
+  return `<div class="pgbox${i>=0?" st"+i:""}">${dots}<p class="pg-t"><span>${esc(p.progress)}</span>${i>=0?`<em>${i+1} / ${CONFIG.STAGES.length}</em>`:""}</p></div>`;
 }
 function stageSummary(items){
   const cnt = {}, order = [];
@@ -1688,6 +1699,7 @@ function payText(p){
 }
 // 團標題下方：通路／站子、付款方式、官方預計出貨
 // 通路和出貨時間讀商品說明裡的「通路：」「站子：」「預計出貨：」；沒寫通路就用商品分類
+var histOpen = false;   // 歷史團預設收合，重新整理畫面時保留展開狀態
 function grpInfo(items){
   const uniq = a => [...new Set(a.map(x=>String(x||"").trim()).filter(Boolean))];
   const pick = re => uniq(items.flatMap(p=>String(p.description||"").split(/\r?\n/).map(l=>(l.trim().match(re)||[])[1])));
@@ -1731,7 +1743,7 @@ function renderOverview(){
   const openUnits = units.filter(u=>!isStock(u) && !isClosed(u)), closedUnits = units.filter(u=>!isStock(u) && isClosed(u)).sort((a,b)=>grpEnd(b.g)-grpEnd(a.g));
   el.innerHTML =
     (openUnits.length ? `<div class="ov-box"><h2>開團一覽</h2>${openUnits.map(grpHtml).join("")}</div>` : "") +
-    (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
+    (closedUnits.length ? `<details class="ov-box ov-closed"${histOpen?" open":""} ontoggle="histOpen=this.open"><summary><h2>歷史團（${closedUnits.length}）</h2><span>展開／收合</span></summary>${closedUnits.map(grpHtml).join("")}</details>` : "");
 }
 /* 系列＝試算表 category 欄；已截止的團排最後。左側開團一覽不受影響 */
 function renderSeries(grp){
