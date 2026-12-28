@@ -2903,7 +2903,7 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
   function size(){
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n = Math.round(Math.min(64, Math.max(18, W/22)));
+    const n = Math.round(Math.min(64, Math.max(18, W/22)) * .5);   // 數量減半
     while(flakes.length < n) flakes.push(mk(true));
     flakes.length = n;
   }
@@ -2915,7 +2915,8 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
       f.y += f.v*dt*(.6+f.r/3); f.s += dt*f.w; f.x += Math.sin(f.s)*12*dt;
       if(f.y > H+10){ Object.assign(f, mk(false)); f.x = Math.random()*W; }
       ctx.globalAlpha = f.a;
-      if(bday && f.w > .95){   // 生日版：雪花中混一些紫、金小愛心
+      if(bday && f.w > .95){   // 生日版：雪花中混一些紫、金小愛心，只在開頁 10 秒內出現
+        const heartA = Math.min(1, (10000 - performance.now())/1500); if(heartA <= 0) continue; ctx.globalAlpha = f.a*heartA;
         const k = (7 + f.r*2.5)/24;
         ctx.save(); ctx.translate(f.x, f.y); ctx.scale(k, k); ctx.rotate(Math.sin(f.s)*.3); ctx.fillStyle = f.w > 1.08 ? "#c9a45c" : "#8a63d8"; ctx.fill(heart); ctx.restore();
         continue;
