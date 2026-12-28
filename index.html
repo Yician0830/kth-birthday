@@ -1277,8 +1277,7 @@ const CONFIG = {
   // 團的出貨進度（試算表「progress」欄，填下面其中一個；順序就是進度條的順序，可自行增減改名）
   STAGES: ["已下單", "等待發貨", "已到集運", "運回中", "已到貨"],
   AFTER_ORDER_NOTE: "商品會依到貨時間分批通知你到賣貨便下單，不同商品的到貨時間不同。",
-  PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n銀行：（013）國泰世華\n帳號：699507654995\n戶名：陳怡蒨\n轉帳後請到網站右上角「查詢訂單」回報帳號末五碼，方便對帳。\n\n※ 下單後 24 小時內未匯款並回報，訂單將自動取消。",
-  PAYMENT_ACCOUNT: "699507654995",               // 「複製帳號」按鈕複製的內容，留空就不顯示按鈕（請與上方 PAYMENT_INFO 的帳號一致）
+  PAYMENT_INFO: "請於下單後 24 小時內轉帳至：\n{BANK}\n轉帳後請到網站右上角「查詢訂單」回報帳號末五碼，方便對帳。\n\n※ 下單後 24 小時內未匯款並回報，訂單將自動取消。",
   PAYMENT_FORM_URL: "",          // 匯款回報表單網址（Google 表單等），留空就不顯示按鈕
   FOOTER: "有任何訂單問題，歡迎聯絡我：",
   CONTACT: { ig: "_chen_mm", threads: "_chen_mm", email: "jich6625@gmail.com" }
@@ -1359,10 +1358,13 @@ const dueFrom = (t, group) => payDue(t, group);
 // 下單時要顯示的付款期限文字
 const payWithin = (t, group) => { const r = payRule(group||"", t); return r.until ? `${when(r.until)} 前` : `下單後 ${r.hours} 小時內`; };
 // rec＝這個瀏覽器記下的訂單（下單當下就存了截止時間），有的話以它為準
+// 匯款帳號不寫在網頁裡：下單或查詢未付款訂單時，由伺服器回傳 bank:{info, account}
+let bank = null;
+const withBank = s => s.replace("{BANK}", () => (bank && bank.info) || "匯款帳號請看訂單確認信");
 const payInfo = (t, rec) => {
   const T = t||0;
-  if(rec && rec.due) return CONFIG.PAYMENT_INFO.replace(/下單後 \d+ 小時內/g, rec.hrs ? `下單後 ${rec.hrs} 小時內` : `${when(rec.due)} 前`);
-  return CONFIG.PAYMENT_INFO.replace(/\d+ 小時/g, payHours(T) + " 小時");
+  if(rec && rec.due) return withBank(CONFIG.PAYMENT_INFO.replace(/下單後 \d+ 小時內/g, rec.hrs ? `下單後 ${rec.hrs} 小時內` : `${when(rec.due)} 前`));
+  return withBank(CONFIG.PAYMENT_INFO.replace(/\d+ 小時/g, payHours(T) + " 小時"));
 };
 
 /* ---- 付款期限提醒：只在伺服器確認「未付款」且快到期時顯示 ---- */
@@ -1938,7 +1940,7 @@ function updateBadge(){
 // 伺服器忙碌或連線失敗時，瀏覽器丟出的是英文技術訊息（例如 Failed to fetch）；統一換成買家看得懂的中文
 function friendlyErr(m, fallback){ m = String(m||""); return /[\u4e00-\u9fff]/.test(m) ? m : (fallback || "目前下單人數很多，請稍後再按一次送出"); }
 function copyAcctBtn(){
-  return CONFIG.PAYMENT_ACCOUNT ? `<button class="btn ghost" type="button" data-copy="acct" style="margin-top:8px">複製匯款帳號</button>` : "";
+  return (bank && bank.account) ? `<button class="btn ghost" type="button" data-copy="acct" style="margin-top:8px">複製匯款帳號</button>` : "";
 }
 async function copyText(txt){
   try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(txt); return true; } }catch(e){}
@@ -2138,7 +2140,7 @@ async function submitOrder(e){
     if(!lastReq || lastReq.sig !== reqSig) lastReq = {sig:reqSig, id:(window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2)};
     const reqId = lastReq.id;
     const j = await postOrderQueued({name,email,items,total,reqId});
-    orderNo = j.orderNo; res = j; lastReq = null;
+    orderNo = j.orderNo; res = j; bank = j.bank || null; lastReq = null;
   }catch(ex){
     // 立刻重抓最新庫存，若購物車有商品賣完或不足，自動調整並告訴買家是哪幾款
     btn.textContent="確認庫存中…";
@@ -2663,6 +2665,7 @@ async function submitPayReport(){
 }
 function showOrder(o, email){
   shownOrder = {o, email};
+  bank = o.bank || null;
   const nl = orderNosFor(o, email), nos = nl.nos;
   openSheet(`<div class="sheet-h"><h3>訂單狀態</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b" style="display:flex;flex-direction:column;gap:8px;padding-top:16px">
@@ -2773,7 +2776,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.pdimg!==undefined){ pd.img = Number(t.dataset.pdimg); $(".pd-main").src = imgsOf(products.find(x=>x.id===pd.id))[pd.img]; document.querySelectorAll("[data-pdimg]").forEach(x=>x.setAttribute("aria-pressed", String(x===t))); return; }
   if(t.classList.contains("add")){ const inPd = !!t.closest(".pd"); if(add(t.dataset.id, inPd ? pd.opt : "") && t.isConnected) cartBurst(t); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
-  if(t.dataset.copy==="acct"){ copyText(CONFIG.PAYMENT_ACCOUNT).then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
+  if(t.dataset.copy==="acct"){ copyText(bank ? bank.account : "").then(ok=>toast(ok ? "已複製匯款帳號" : "複製失敗，請長按帳號手動複製")); return; }
   if(t.dataset.copy==="ono"){ copyText(t.dataset.onoText).then(ok=>{ toast(ok ? "已複製訂單編號" : "複製失敗，請長按編號手動複製"); if(ok){ const o0=t.textContent; t.textContent="已複製"; setTimeout(()=>{ t.textContent=o0; },1400); } }); return; }
   if(t.dataset.copy==="cm"){ copyText(t.dataset.cm).then(ok=>toast(ok ? "已複製賣貨便訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.copy==="trk"){ copyText(t.dataset.trk).then(ok=>toast(ok ? "已複製寄件編號" : "複製失敗，請長按編號手動複製")); return; }
