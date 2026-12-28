@@ -1155,6 +1155,10 @@ button,.btn,.menu button,.sertabs button,#hero,#hero span,select,input,textarea,
 /* 詳細視窗按鈕縮小 */
 .pd .sheet-f{flex-direction:row;justify-content:center;padding-top:10px;padding-bottom:10px}
 .pd .sheet-f .add,.pd .sheet-f .wl{width:auto;min-width:150px;min-height:38px;padding:8px 22px;font-size:14px}
+.pd-more{margin-top:24px;padding-top:18px;border-top:8px solid var(--line)}
+.pd-more h4{margin:0 0 12px;font-size:17px}
+.pd-more p{margin:0 0 8px;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.pd-more img{display:block;width:100%;height:auto;margin:12px 0 0;cursor:zoom-in}
 .pd-info .wl{align-self:flex-start;width:auto;padding:6px 16px;font-size:13px}
 </style>
 <style id="mag">
@@ -1605,8 +1609,18 @@ const shipOf = p => String(p.description||"").split(/\r?\n/).map(l=>(l.trim().ma
 // 現貨：商品說明寫一行「賣貨便：網址」，卡片按鈕就直接連到賣貨便下單（不進購物車）
 const BUY_RE = /^賣貨便\s*[：:]\s*(https?:\/\/\S+)$/;
 const buyUrl = p => String(p.description||"").split(/\r?\n/).map(l=>(l.trim().match(BUY_RE)||[])[1]||"").find(Boolean) || "";
+// 下滑的「商品說明」：商品說明欄寫「詳情：文字」（一行一段）和「詳情圖：圖片網址」（可多行）
+const MORE_RE = /^詳情(圖)?\s*[：:]\s*(.*)$/;
+function moreHtml(p){
+  const body = String(p.description||"").split(/\r?\n/).map(l=>{
+    const m = l.trim().match(MORE_RE); if(!m || !m[2]) return "";
+    if(!m[1]) return `<p>${esc(m[2])}</p>`;
+    return m[2].split(/[\s|]+/).filter(u=>/^(https?:\/\/|\.{0,2}\/|[\w-]+[\/.])/.test(u)).map(u=>`<img src="${esc(u)}" alt="${esc(p.name)} 介紹圖" loading="lazy">`).join("");
+  }).join("");
+  return body ? `<section class="pd-more"><h4>商品說明</h4>${body}</section>` : "";
+}
 function descHtml(d, noShip){
-  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !SHOP_RE.test(x) && !BUY_RE.test(x) && !(noShip && SHIP_RE.test(x)));
+  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !MORE_RE.test(x) && !SHOP_RE.test(x) && !BUY_RE.test(x) && !(noShip && SHIP_RE.test(x)));
   if(!lines.length) return "";
   return `<div class="desc-list">${lines.map(l=>{
     const m = l.match(/^([^：:]{1,8})[：:]\s*(.+)$/);
@@ -1817,7 +1831,7 @@ function drawDetail(){
         ${CONFIG.SHOW_STOCK && !hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK ? `<p class="when">只剩 ${p.stock} 個</p>` : ""}
         ${out ? "" : wl}
         ${descHtml(p.description)}
-      </div></div>${recHtml(p)}</div>
+      </div></div>${moreHtml(p)}${recHtml(p)}</div>
     <div class="sheet-f">${out && wl ? wl : url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>` : `<button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入購物車"}</button>`}</div>`);
   $("#layer .sheet").classList.add("pd");
   const body = $("#layer .pd .sheet-b"); body.scrollTop = top; body.dataset.id = p.id;
@@ -2860,6 +2874,8 @@ $("#grid").addEventListener("click", e=>{
   openDetail(im.closest(".card").id.slice(5));   // 卡片圖片：打開詳細視窗
 });
 $("#layer").addEventListener("click", e=>{   // 詳細視窗的大圖：全螢幕放大
+  const long = e.target.closest(".pd-more img");
+  if(long){ const all = [...document.querySelectorAll(".pd-more img")]; openLightbox(all.map(i=>i.getAttribute("src")), all.indexOf(long), long.alt); return; }
   if(!e.target.classList.contains("pd-main")) return;
   const p = products.find(x=>x.id===pd.id); if(p) openLightbox(imgsOf(p), pd.img, p.name);
 });
