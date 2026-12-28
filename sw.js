@@ -2,7 +2,7 @@
    重點：只處理同網域的 GET 請求，網路優先。商品庫存、下單、查訂單（Google 試算表／Apps Script）
    都是跨網域請求，完全不經過這裡，不會被快取，不會看到舊庫存或舊訂單。
    改了網頁後不用動這支檔案；要強制所有人換新快取時，把 VERSION 數字加 1。 */
-const VERSION = "v2";
+const VERSION = "v4";
 const CACHE = "shop-shell-" + VERSION;
 const SHELL = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
