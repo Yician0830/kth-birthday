@@ -1522,6 +1522,8 @@ function stageSummary(items){
   return order.map(k=>`${esc(k)} ${cnt[k]}`).join("、");
 }
 const grpKey = p => p.group || p.name;
+// 團的截止時間（同團商品取最晚的那個），已截止的團用它排序：最新截止的在最上面
+const grpEnd = g => Math.max(0, ...products.filter(p=>grpKey(p)===g).map(p=>Number(p.end)||0));
 /* ---- 每個團的付款方式：balance＞0＝先扣尾款（必須單獨一筆訂單）；balance＝0＝先匯全額 ---- */
 const balOf = p => (typeof p.balance==="number" && isFinite(p.balance)) ? p.balance : CONFIG.BALANCE;
 function cartGroups(){
@@ -1590,7 +1592,7 @@ function renderOverview(){
     return `<div class="ov-grp"><button class="ov-gh" data-grp="${esc(u.g)}" aria-pressed="${u.g===activeGrp}" title="只看這個團的商品"><span class="ov-st s${best}">${name}</span><span class="ov-nm">${esc(u.g)}</span><span class="ov-tm">${u.items.length} 個品項</span>${dl?`<span class="ov-pg dl">${dl}</span>`:""}${stageSummary(u.items)?`<span class="ov-pg">進度：${stageSummary(u.items)}</span>`:""}</button></div>`;
   };
   const isClosed = u => u.items.every(p=>stOf(p)==="已截止");
-  const openUnits = units.filter(u=>!isStock(u) && !isClosed(u)), closedUnits = units.filter(u=>!isStock(u) && isClosed(u));
+  const openUnits = units.filter(u=>!isStock(u) && !isClosed(u)), closedUnits = units.filter(u=>!isStock(u) && isClosed(u)).sort((a,b)=>grpEnd(b.g)-grpEnd(a.g));
   el.innerHTML =
     (openUnits.length ? `<div class="ov-box"><h2>開團一覽</h2>${openUnits.map(grpHtml).join("")}</div>` : "") +
     (closedUnits.length ? `<div class="ov-box ov-closed"><h2>已截止的團</h2>${closedUnits.map(grpHtml).join("")}</div>` : "");
@@ -1604,7 +1606,7 @@ function renderSeries(grp){
   box.hidden = groups.length<2;
   if(box.hidden){ box.innerHTML = ""; return; }
   const done = g => products.filter(p=>grpKey(p)===g).every(p=>stOf(p)==="已截止");
-  groups.sort((a,b)=>done(a)-done(b));
+  groups.sort((a,b)=>done(a)-done(b) || (done(a) ? grpEnd(b)-grpEnd(a) : 0));
   const stock = products.filter(p=>p.category===cat).every(p=>buyUrl(p));
   box.innerHTML = `<b>${esc(cat)}${stock?"":" 系列"}</b>` + groups.map(g=>`<button type="button" class="${done(g)?"done":""}" data-ser="${esc(g)}" aria-pressed="${g===grp}">${esc(g)}${done(g)?"（已截止）":""}</button>`).join("");
 }
