@@ -1120,6 +1120,38 @@ button,.btn,.menu button,.sertabs button,#hero,#hero span,select,input,textarea,
 .rec-item .p{padding:0 8px;font-weight:700;color:var(--accent)}
 .pd .sheet-f .add{width:100%;min-height:46px;font-size:16px;text-align:center}
 .pd .sheet-f a.add{box-sizing:border-box;display:block}
+/* 詳細視窗美化 */
+.sheet.pd .sheet-h{border-top:3px solid var(--accent);padding-top:12px;padding-bottom:12px}
+.pd .sheet-b{padding-top:20px}
+@media (min-width:720px){.pd-grid{gap:28px}.pd-pic{position:sticky;top:0}}
+.pd-main{border:1px solid var(--line);background:var(--surface);max-height:40dvh}
+@media (min-width:720px){.pd-main{max-height:52dvh}}
+.pd-thumbs{justify-content:center}
+.pd-info{gap:12px}
+.pd-info>*{margin:0}
+.pd-info .cat{align-self:flex-start;background:var(--lilac-soft);color:var(--accent);padding:3px 10px;font-weight:700;letter-spacing:.04em}
+.pd-info .name{font-size:22px;line-height:1.4;margin-top:-2px}
+.pd-info .price{font-size:30px;color:var(--accent);line-height:1.2;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+.pd-info .paytag{background:var(--lilac-soft);border-left:3px solid var(--accent);padding:9px 12px}
+.pd-opts h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.pd-opts h4 small{font-weight:400;color:var(--muted)}
+.obs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.ob{text-align:center;padding:9px 6px}
+.ob:disabled{background:transparent;border-style:dashed;text-decoration:line-through;opacity:.55}
+.pd-opts select.opt{width:100%}
+.pd-info .desc-list{border:1px solid var(--line);padding:4px 12px}
+.pd-info .desc-list .dr{padding:8px 0}
+.pd-info .desc-list .dr+.dr{border-top:1px solid var(--line)}
+.pd .sheet-f .wl{width:100%;min-height:46px;margin:0;font-size:16px;font-weight:700;background:var(--accent);border:1px solid var(--accent);color:#fff}
+.rec h4{display:flex;align-items:center;gap:10px}
+.rec h4::before{content:"";width:4px;height:18px;background:var(--accent)}
+.rec-item{flex-basis:128px}
+.rec-item:hover{border-color:var(--accent)}
+.rec-item .n{height:auto;min-height:1.4em;max-height:2.8em}
+/* 詳細視窗按鈕縮小 */
+.pd .sheet-f{flex-direction:row;justify-content:center;padding-top:10px;padding-bottom:10px}
+.pd .sheet-f .add,.pd .sheet-f .wl{width:auto;min-width:150px;min-height:38px;padding:8px 22px;font-size:14px}
+.pd-info .wl{align-self:flex-start;width:auto;padding:6px 16px;font-size:13px}
 </style>
 </head>
 <body>
@@ -1720,17 +1752,19 @@ function drawDetail(){
   const out = soldOut(p), st = saleState(p), off = out || st!=="live", url = buyUrl(p), ims = imgsOf(p);
   const opts = (hasOpts(p) && !url) ? p.options : [];
   if(!opts.some(o=>o.name===pd.opt && o.stock>0)) pd.opt = (opts.find(o=>o.stock>0)||{}).name || "";
-  const left = o => o.stock<=0 ? "（售完）" : (CONFIG.SHOW_STOCK && o.stock<=CONFIG.LOW_STOCK ? `（剩 ${o.stock}）` : "");
-  const sel = !opts.length ? "" : opts.length>MAX_OPT_BTNS
-    ? `<select class="opt" id="pdOpt" data-id="${esc(p.id)}" aria-label="選擇款式">${opts.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""} ${o.name===pd.opt?"selected":""}>${esc(o.name)}${left(o)}</option>`).join("")}</select>`
-    : `<div class="obs" role="group" aria-label="選擇款式">${opts.map(o=>`<button type="button" class="ob" data-ob="${esc(o.name)}" aria-pressed="${o.name===pd.opt}" ${o.stock<=0?"disabled":""}>${esc(o.name)}${left(o)}</button>`).join("")}</div>`;
+  const left = o => (CONFIG.SHOW_STOCK && o.stock<=CONFIG.LOW_STOCK ? `（剩 ${o.stock}）` : "");
+  const ctrl = !opts.length ? "" : opts.length>MAX_OPT_BTNS
+    ? `<select class="opt" id="pdOpt" data-id="${esc(p.id)}" aria-label="選擇款式">${opts.map(o=>`<option value="${esc(o.name)}" ${o.stock<=0?"disabled":""} ${o.name===pd.opt?"selected":""}>${esc(o.name)}${o.stock<=0?"（售完）":left(o)}</option>`).join("")}</select>`
+    : `<div class="obs" role="group" aria-label="選擇款式">${opts.map(o=>`<button type="button" class="ob" data-ob="${esc(o.name)}" aria-pressed="${o.name===pd.opt}" ${o.stock<=0?`disabled aria-label="${esc(o.name)} 售完"`:""}>${esc(o.name)}${o.stock>0?left(o):""}</button>`).join("")}</div>`;
+  const gone = opts.filter(o=>o.stock<=0).length;
+  const sel = !opts.length ? "" : `<div class="pd-opts"><h4>款式${gone ? `<small>${gone===opts.length?"全部售完":"劃線的已售完"}</small>` : ""}</h4>${ctrl}</div>`;
   const lim = limitOf(p);
   const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
     : st==="ended" ? `<p class="when">已截止</p>` : p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "";
   const wl = (st==="live" && (!url || out) && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}">有貨通知我</button>` : "";
   openSheet(`<div class="sheet-h"><h3>商品詳情</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b"><div class="pd-grid">
-      <div>${ims.length ? `<img class="pd-main" src="${esc(ims[pd.img]||ims[0])}" alt="${esc(p.name)}">` : ""}
+      <div class="pd-pic">${ims.length ? `<img class="pd-main" src="${esc(ims[pd.img]||ims[0])}" alt="${esc(p.name)}">` : ""}
         ${ims.length>1 ? `<div class="pd-thumbs">${ims.map((u,i)=>`<button type="button" data-pdimg="${i}" aria-pressed="${i===pd.img}" aria-label="第 ${i+1} 張圖"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
       <div class="pd-info"><span class="cat">${esc(shopOf(p))}</span><h3 class="name">${esc(p.name)}</h3>
         <span class="price">${fmt(p.price)}</span>
@@ -1738,10 +1772,10 @@ function drawDetail(){
         ${sel}
         ${lim<99 && !url ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : ""}
         ${CONFIG.SHOW_STOCK && !hasOpts(p) && p.stock>0 && p.stock<=CONFIG.LOW_STOCK ? `<p class="when">只剩 ${p.stock} 個</p>` : ""}
-        ${wl}
+        ${out ? "" : wl}
         ${descHtml(p.description)}
       </div></div>${recHtml(p)}</div>
-    <div class="sheet-f">${url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>` : `<button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入購物車"}</button>`}</div>`);
+    <div class="sheet-f">${out && wl ? wl : url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>` : `<button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入購物車"}</button>`}</div>`);
   $("#layer .sheet").classList.add("pd");
   const body = $("#layer .pd .sheet-b"); body.scrollTop = top; body.dataset.id = p.id;
   const row = $("#layer .rec-row"); if(row) row.scrollLeft = recX;
