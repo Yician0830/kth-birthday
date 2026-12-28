@@ -52,7 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="grab">預購登記</button><button id="out">登出</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="grab">預購登記</button><button id="myship">匯入賣貨便</button><input id="myfile" type="file" accept=".xlsx,.xls,.csv" hidden><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div><div id="busy" class="m" role="status"></div>
     <div class="row chips" id="todo"></div>
@@ -345,6 +345,42 @@ async function openGrab(){
       :'<div class="empty">目前沒有等待分配的登記</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#grab").onclick=openGrab;
+// ---- 匯入賣貨便：檔案只在瀏覽器裡讀，只送出訂單編號、配送單編號、狀態（不送姓名地址）
+let myItems=[];
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=()=>{s.remove();no(new Error("讀檔工具載入失敗，請檢查網路"))};document.head.appendChild(s)})}
+function parseMyship(wb){
+  const items=[],noNo=[];
+  wb.SheetNames.forEach(n=>{
+    // 賣貨便匯出檔標示的資料範圍是錯的（只寫到第 3 列），要自己算
+    const ws=wb.Sheets[n];let R=0,C=0;Object.keys(ws).forEach(k=>{if(k[0]==="!")return;const p=XLSX.utils.decode_cell(k);R=Math.max(R,p.r);C=Math.max(C,p.c)});
+    ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:R,c:Math.min(C,60)}});
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false});
+    const h=rows.findIndex(r=>r.includes("訂單編號")&&r.includes("配送單編號"));if(h<0)return;
+    const head=rows[h].map(String),ix=k=>head.indexOf(k);
+    const fields=head.map((x,i)=>/^回饋資訊|^訂單備註/.test(x)?i:-1).filter(i=>i>=0);
+    rows.slice(h+1).forEach(r=>{
+      const cm=String(r[ix("訂單編號")]).trim();if(!cm)return;
+      const text=fields.map(i=>r[i]).join(" ").normalize("NFKC").toUpperCase();
+      const nos=[...new Set([...text.matchAll(/TAEBDAY[\s\-_—–]*([A-Z0-9]{6})(?![A-Z0-9])/g)].map(m=>"TAEBDAY-"+m[1]))];
+      const state=String(r[ix("狀態")]).split("\n")[0].trim();
+      if(!nos.length)return noNo.push(`${cm} ${r[ix("收件人姓名")]||""}（${state}）`);
+      items.push({cm:cm,nos:nos,track:String(r[ix("配送單編號")]).trim(),state:state})})});
+  return{items:items,noNo:noNo}}
+$("#myship").onclick=()=>$("#myfile").click();
+$("#myfile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{toast("讀取中…",60000);await loadXlsx();
+    const p=parseMyship(XLSX.read(await f.arrayBuffer()));
+    if(!p.items.length&&!p.noNo.length)return toast("讀不到訂單，請確認是賣貨便匯出的訂單檔");
+    myItems=p.items;
+    const j=await api("adminProgressImport",{items:myItems});
+    const sec=(t,a)=>a.length?`<h3>${t}（${a.length}）</h3><p class="m">${a.map(esc).join("<br>")}</p>`:"";
+    $("#mt").textContent="匯入賣貨便（預覽，還沒寫入）";
+    $("#mb").innerHTML=(j.changes.length?`<div style="overflow:auto"><table><tr><th>訂單編號</th><th>出貨狀態</th><th>寄件編號</th></tr>${j.changes.map(c=>`<tr><td>${esc(c.no)}</td><td>${c.to?esc(c.from||"空白")+" → <b>"+esc(c.to)+"</b>":"不變"}</td><td>${esc(c.track)}</td></tr>`).join("")}</table></div><div class="row" style="margin-top:10px"><button class="p" id="myrun">確認寫入 ${j.changes.length} 筆</button></div>`:'<div class="empty">沒有需要更新的訂單</div>')
+      +sec("備註沒有訂單編號，請自己處理",p.noNo)+sec("找不到這個訂單編號（可能打錯）",j.missing)+sec("本店訂單已取消，不處理",j.cancelled)
+      +(j.same.length?`<p class="m">另有 ${j.same.length} 筆已經是最新。</p>`:"");
+    $("#modal").hidden=false;$("#toast").style.display="none"}catch(x){toast("失敗："+x.message,6000)}};
 // 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
 async function lockBtns(btn,fn){
   const bs=[...btn.parentNode.querySelectorAll("button")];
@@ -377,6 +413,8 @@ $("#mb").onclick=async e=>{
     return lockBtns(e.target,async()=>{const j=await api("adminExtraSave",{nos:[oosNo],failed:failed,refund:failed.length?$("#ost").value:"",amt:amt});
       if(!j.failedSaved)throw new Error("缺貨品項沒有存到：請更新 extra-admin.gs 並重新部署");
       $("#modal").hidden=true;toast("已儲存");await loadExtra()})}
+  if(e.target.id==="myrun")return lockBtns(e.target,async()=>{const j=await api("adminProgressImport",{items:myItems,run:true});
+    $("#modal").hidden=true;toast(`已更新 ${j.changes.length} 筆`);await load(sheet)});
   if(d.mg){const m=merges[+d.i];let reason="";
     if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
     if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
