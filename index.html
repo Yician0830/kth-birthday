@@ -1232,6 +1232,7 @@ const CONFIG = {
   // Apps Script 部署成網頁應用程式後的網址（結尾是 /exec）
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
+  WEATHER_URL: "https://script.google.com/macros/s/AKfycbwXzz9tnlWgmplTHi7ZDEf2OOFbij0vYpt5X2rIaiZ_ySLH5OIvLoq6jZGL5lG5Zvzu/exec",   // 臺北天氣的 Apps Script 網址（結尾 /exec）；留空就不顯示天氣特效
   XMAS: "auto",                  // 聖誕節裝飾（飄雪、聖誕帽、燈串）："auto"＝12/1～12/25 自動出現；"on"＝一直開；"off"＝關閉
   BALANCE: 20,                   // 預設先扣的尾款（元）；試算表 balance 欄可每個團各自設定（填 0＝這個團先匯全額）
   FULLPAY_NOTE: "這個團需先全額匯款，商品運回後再補國際運費，屆時會另外通知你到賣貨便下單支付。",   // 先匯全額的團，顯示在結帳與下單完成畫面（請與 Apps Script 一致）
@@ -3104,6 +3105,57 @@ function renderHome(){
   if(before) fireworks(4);
   tick();
   if(before) iv = setInterval(tick, 1000);
+})();
+</script>
+<style>
+/* ===== 臺北天氣特效（節日期間不顯示；冬天飄雪照舊，天氣疊在上面） ===== */
+.wx{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.wx i{position:absolute;display:block}
+.wx .sun{right:-120px;top:-120px;width:420px;height:420px;background:radial-gradient(circle,rgba(255,200,70,.32),rgba(255,210,90,.12) 40%,transparent 70%)}
+.wx .cloud{width:220px;height:60px;background:rgba(150,170,195,.16);border-radius:60px!important;filter:blur(6px);animation:wxcloud linear infinite}
+.wx .cloud::before{content:"";position:absolute;left:45px;top:-32px;width:100px;height:80px;background:inherit;border-radius:50%!important}
+.wx .drop{top:-30px;width:1px;height:22px;background:linear-gradient(transparent,rgba(100,150,210,.45));animation:wxrain linear infinite}
+.wx .moon{right:28px;top:96px;width:34px;height:34px;border-radius:50%!important;box-shadow:-9px 6px 0 0 rgba(240,200,90,.55)}
+.wx .star{width:4px;height:4px;border-radius:50%!important;background:rgba(220,180,80,.6);animation:wxstar 3s ease-in-out infinite}
+@keyframes wxcloud{from{transform:translateX(-300px)}to{transform:translateX(100vw)}}
+@keyframes wxrain{to{transform:translateY(110vh)}}
+@keyframes wxstar{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.wx .cloud,.wx .drop{display:none}.wx .star{animation:none}}
+#wxline{display:none;margin:8px 0 0;text-align:center;font-size:13px;color:var(--muted)}
+body.home #wxline:not(:empty){display:block}
+</style>
+<script>
+/* ---- 臺北天氣：網址加 ?weather=sunny／cloudy／rain／night 可預覽 ---- */
+(function(){
+  const demo = new URLSearchParams(location.search).get("weather");
+  if(!demo && !CONFIG.WEATHER_URL) return;
+  if(!demo && document.documentElement.matches(".xmas, .bday, .ny")) return;   // 節日期間不顯示天氣
+  const layer = document.createElement("div"); layer.className = "wx"; layer.setAttribute("aria-hidden","true");
+  const line = document.createElement("p"); line.id = "wxline";
+  document.body.appendChild(layer);
+  const sb = document.querySelector(".searchbox"); if(sb) sb.before(line);
+  const add = (cls, style) => { const e = document.createElement("i"); e.className = cls; e.style.cssText = style||""; layer.appendChild(e); };
+  const rand = (a,b) => a + Math.random()*(b-a);
+  function draw(kind, night, info){
+    layer.innerHTML = "";
+    if(kind==="rain") for(let i=0;i<60;i++) add("drop", `left:${rand(0,100)}%;animation-duration:${rand(.8,1.4)}s;animation-delay:${-rand(0,1.4)}s`);
+    if(kind==="rain" || kind==="cloudy") for(let i=0;i<4;i++) add("cloud", `left:0;top:${90+i*130}px;animation-duration:${rand(60,100)}s;animation-delay:${-rand(0,90)}s`);
+    if(kind==="sunny" && !night) add("sun");
+    if(night && kind!=="rain"){ add("moon"); for(let i=0;i<18;i++) add("star", `left:${rand(2,98)}%;top:${rand(8,45)}%;animation-delay:${-rand(0,3)}s`); }
+    const word = {rain:"下雨了，出門記得帶傘 ☔", cloudy:"多雲的一天 ☁️", sunny: night ? "今晚天氣不錯 🌙" : "天氣很好 ☀️"}[kind];
+    line.textContent = `臺北${info}・${word}`;
+  }
+  const isNight = () => { const h = new Date(Date.now()+8*3600e3).getUTCHours(); return h>=18 || h<6; };
+  if(demo){ draw(demo==="night" ? "sunny" : demo, demo==="night", "（預覽）"); return; }
+  async function load(){
+    try{
+      const j = await (await fetch(CONFIG.WEATHER_URL)).json();
+      if(!j.ok) return;
+      const kind = /雨/.test(j.wx) ? "rain" : /陰|多雲/.test(j.wx) ? "cloudy" : "sunny";
+      draw(kind, isNight(), ` ${j.min}–${j.max}°C`);
+    }catch(e){}   // 讀不到就不顯示天氣，不影響購物
+  }
+  load(); setInterval(load, 30*60000);
 })();
 </script>
 </body>
