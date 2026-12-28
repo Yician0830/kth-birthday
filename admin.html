@@ -52,7 +52,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="out">登出</button></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="out">登出</button></div>
     <div class="row chips" id="chips"></div>
     <div id="sum"></div><div id="busy" class="m" role="status"></div>
     <div class="row chips" id="todo"></div>
@@ -213,11 +213,11 @@ $("#note").onclick=async()=>{
   if(t===null)return;
   try{await api("adminNote",{sheet:o.sh,nos:[o.no],note:t});toast("已更新備註");await load(sheet)}catch(e){toast("失敗："+e.message)}};
 const TOOLS=[
-["通知買家",[["arrival","寄到貨通知"],["early","寄提早下單通知（尚未到貨）"],["issue","寄帳款問題通知"],["remind","立即寄付款期限提醒"],["stockNotify","寄補貨通知給候補買家"]]],
+["通知買家",[["arrival","寄到貨通知"],["shipped","寄出貨通知"],["shippedSkip","出貨通知：只標記不寄信"],["remindOrder","提醒未下單買家"],["early","寄提早下單通知（尚未到貨）"],["issue","寄帳款問題通知"],["remind","立即寄付款期限提醒"],["stockNotify","寄補貨通知給候補買家"]]],
 ["補寄",[["resendConfirm","補寄訂單確認信"],["resendOverdue","補寄逾期取消通知"]]],
 ["取消與修復",[["cancelOverdue","立即取消逾期未付款訂單"],["auto",""],["fixBalance","檢查尾款"],["fillDue","補付款截止時間"],["fillNos","補訂單編號"],["repair","修復欄位錯位"]]],
 ["棄單",[["abnList","查看／解除棄單紀錄"]]],
-["統計",[["stats","查看品項統計"],["groupStats","更新各團統計分頁"]]]];
+["統計",[["stats","查看品項統計"],["groupStats","更新各團統計分頁"],["unpaidList","產生缺款清單（寫到試算表）"]]]];
 let autoOn=false;
 async function openTools(){
   try{autoOn=(await api("adminAuto")).auto}catch(e){}
@@ -312,6 +312,18 @@ async function openWishes(){
     $("#mb").innerHTML=wishes.length?wishes.map((w,i)=>`<div class="c" style="cursor:default;margin:8px 0"><div class="r1"><b>${esc(w.who||"未留稱呼")}</b><span class="tag">${w.text?"公開中・"+w.n+" 人想要":"未公開"}</span></div><pre>${esc(w.item)}</pre><div class="m">${esc(w.link)}</div><input id="wt${i}" style="width:100%" maxlength="100" value="${esc(w.text||w.item.slice(0,100))}"><div class="row" style="margin-top:6px"><button class="p" data-wp="${i}">${w.text?"更新":"公開"}</button>${w.text?`<button data-wh="${i}">下架</button>`:""}</div></div>`).join(""):'<div class="empty">目前沒有許願</div>';
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#wishes").onclick=openWishes;
+let progs=[];
+async function openProgress(){
+  try{const j=await api("adminProgressList");progs=j.groups;$("#mt").textContent="開團進度";
+    const now=a=>a.length>1?"各品項不同":(a[0]||"未填");
+    $("#mb").innerHTML=progs.length?progs.map((g,i)=>`<div class="c" style="cursor:default;margin:8px 0"><div class="r1"><b>${esc(g.group)}</b><span class="tag">${g.count} 個品項</span></div>
+      <div class="m">目前進度：${esc(now(g.progress))}・預計到貨：${esc(now(g.eta))}</div>
+      <div class="row" style="margin-top:6px"><select id="pp${i}"><option value="-">進度不變</option>${j.stages.map(x=>`<option>${esc(x)}</option>`).join("")}<option value="">清除進度</option></select>
+      <label class="m">預計到貨 <input type="date" id="pe${i}"></label>
+      <label class="m"><input type="checkbox" id="pc${i}" style="min-height:0"> 清除日期</label>
+      <button class="p" data-pg="${i}">套用整團</button></div></div>`).join(""):'<div class="empty">商品表裡沒有上架中的商品</div>';
+    $("#modal").hidden=false}catch(e){toast(e.message)}}
+$("#prog").onclick=openProgress;
 // 送出期間鎖住同一則留言的按鈕，避免連點重複寄信
 async function lockBtns(btn,fn){
   const bs=[...btn.parentNode.querySelectorAll("button")];
@@ -324,6 +336,12 @@ $("#mb").onclick=async e=>{
   if(g){$("#modal").hidden=true;flt="all";await load(g.dataset.sh);$("#q").value=g.dataset.go;render();return}
   if(d.wp!==undefined||d.wh!==undefined){const i=+(d.wp!==undefined?d.wp:d.wh),w=wishes[i],text=d.wh!==undefined?"":$("#wt"+i).value.trim();
     return lockBtns(e.target,async()=>{await api("adminWishSet",{row:w.row,item:w.item,text:text});toast(text?"已公開":"已下架");await openWishes()})}
+  if(d.pg!==undefined){const i=+d.pg,g=progs[i],p=$("#pp"+i).value,date=$("#pe"+i).value,clear=$("#pc"+i).checked,body={group:g.group},what=[];
+    if(p!=="-"){body.progress=p;what.push("進度："+(p||"清除"))}
+    if(clear||date){body.eta=clear?"":date;what.push("預計到貨："+(body.eta||"清除"))}
+    if(!what.length)return toast("請先選進度或日期");
+    if(!confirm(`${g.group}（${g.count} 個品項）\n${what.join("\n")}\n\n確定套用？買家網頁會跟著更新。`))return;
+    return lockBtns(e.target,async()=>{const j=await api("adminProgressSave",body);toast(`已更新 ${j.n} 個品項`);await openProgress()})}
   if(d.mg){const m=merges[+d.i];let reason="";
     if(d.mg==="無法合併"){reason=prompt("不通過的原因（買家會看到）","");if(reason===null)return}
     if(!confirm(`${d.mg}：${m.nos}\n確定送出並寄信通知買家？`))return;
@@ -331,7 +349,7 @@ $("#mb").onclick=async e=>{
   if(d.rp!==undefined){const t=threads[+d.rp],box=$("#rp"+d.rp),text=box.value.trim();
     if(!text)return toast("請輸入回覆內容");if(!confirm("送出回覆並寄信通知買家？"))return;
     return lockBtns(e.target,async()=>{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:text,n:t.pending});box.value="";toast(j.mail,5000);await openMsgs()})}
-  if(d.cl!==undefined){const t=threads[+d.cl];const note=prompt("結案說明（會顯示在買家的聊天室，也會寄信通知；可修改或清空）","問題已處理完畢，謝謝你！");if(note===null)return;
+  if(d.cl!==undefined){const t=threads[+d.cl];const note=prompt("結案說明（只會顯示在買家的聊天室，不寄信；可修改或清空）","問題已處理完畢，謝謝你！");if(note===null)return;
     return lockBtns(e.target,async()=>{const j=await api("adminMsgReply",{key:t.key,no:t.no,text:"【結案】"+note.trim(),n:t.pending});toast("已結案。"+(j.mail||""),5000);await openMsgs()})}
   if(d.dn!==undefined){const h=threads[+d.dn];
     return lockBtns(e.target,async()=>{await api("adminMsgDone",{key:h.key,n:h.pending});await openMsgs()})}
