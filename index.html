@@ -1820,10 +1820,30 @@ function drawDetail(){
       </div></div>${moreHtml(p)}${recHtml(p)}</div>
     <div class="sheet-f">${out && wl ? wl : url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>` : `<button class="add" data-id="${esc(p.id)}" ${off?"disabled":""}>${st==="soon"?"未開賣":st==="ended"?"已結束":out?"售完":p.grab?"登記":"加入購物車"}</button>`}</div>`);
   $("#layer .sheet").classList.add("pd");
+  foldMore(p.id);
   const body = $("#layer .pd .sheet-b"); body.scrollTop = top; body.dataset.id = p.id;
   const row = $("#layer .rec-row"); if(row) row.scrollLeft = recX;
   const s = $("#pdOpt"); if(s) s.onchange = ()=>{ pd.opt = s.value; syncQty(); };
   syncQty();
+}
+// 詳情圖先收合，超過高度才出現「看完整介紹」
+let moreOpenId = "";
+function foldMore(id){
+  const sec = $("#layer .pd-more"); if(!sec) return;
+  const wrap = document.createElement("div"); wrap.className = "pd-fold";
+  while(sec.children[1]) wrap.appendChild(sec.children[1]);
+  const b = document.createElement("button"); b.type = "button"; b.className = "pd-unfold"; b.hidden = true;
+  sec.append(wrap, b);
+  const paint = () => {
+    const open = moreOpenId===id;
+    wrap.classList.toggle("open", open);
+    const long = wrap.scrollHeight > innerHeight*.7 + 20;
+    wrap.classList.toggle("cut", long && !open);
+    b.hidden = !long; b.textContent = open ? "收起介紹" : "看完整介紹";
+  };
+  b.onclick = () => { moreOpenId = moreOpenId===id ? "" : id; paint(); if(!moreOpenId) sec.scrollIntoView({block:"start"}); };
+  wrap.addEventListener("load", paint, true);
+  paint();
 }
 // 詳情頁數量：上限＝庫存與限購取小的，再扣掉購物車裡已有的
 function syncQty(){
@@ -3270,6 +3290,36 @@ document.addEventListener("scroll", e=>{
   b.style.bottom = (sheet.clientHeight - sb.offsetTop - sb.offsetHeight + 14) + "px";   // 停在「加入購物車」那條的上方
   b.hidden = sb.scrollTop < 400;
 }, true);
+</script>
+<style>
+/* 詳情圖收合 */
+.pd-fold{position:relative;overflow:hidden;max-height:70vh}
+.pd-fold.open{max-height:none}
+.pd-fold.cut::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,var(--surface));pointer-events:none}
+html:root:root body .sheet button.pd-unfold:not(#_){display:block;margin:12px auto 0;padding:11px 28px;border:1px solid #111!important;border-radius:0!important;background:#fff!important;color:#111!important;cursor:pointer}
+html:root:root body .sheet button.pd-unfold[hidden]:not(#_){display:none}
+/* 搜尋收合 */
+body:not(.searching) .searchbox{display:none}
+html:root:root body .menu button.srch:not(#_){position:sticky;right:0;background:var(--surface)!important;color:#111}
+</style>
+<script>
+(function(){
+  const menu = document.getElementById("menu"), input = document.getElementById("search");
+  const add = () => {   // 分類列每次重畫後，把「搜尋」鈕補回最右邊
+    if(!menu.firstChild || menu.querySelector(".srch")) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "srch"; b.textContent = "🔍 搜尋";
+    b.setAttribute("aria-expanded", String(document.body.classList.contains("searching")));
+    b.onclick = () => {
+      const on = document.body.classList.toggle("searching");
+      b.setAttribute("aria-expanded", String(on));
+      if(on){ input.focus({preventScroll:true}); input.scrollIntoView({block:"center"}); }
+      else if(input.value){ input.value = ""; input.dispatchEvent(new Event("input")); }
+    };
+    menu.appendChild(b);
+  };
+  new MutationObserver(add).observe(menu, {childList:true});
+  add();
+})();
 </script>
 </body>
 </html>
