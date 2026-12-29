@@ -3249,5 +3249,25 @@ html:root:root body .sheet.pd .sheet-f :is(.add,.wl):not(#_){flex:1;max-width:42
   }, true);
 })();
 </script>
+<style>
+/* 商品詳情頁的回頂端 */
+html:root:root body .sheet button.pd-top:not(#_){position:absolute;right:14px;z-index:5;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0!important;border-radius:0!important;background:#111!important;color:#fff!important;font-size:20px;cursor:pointer}
+html:root:root body .sheet button.pd-top[hidden]:not(#_){display:none}
+</style>
+<script>
+document.addEventListener("scroll", e=>{
+  const sb = e.target;
+  if(!sb.matches || !sb.matches(".sheet.pd .sheet-b")) return;
+  const sheet = sb.closest(".sheet");
+  let b = sheet.querySelector(".pd-top");
+  if(!b){
+    b = document.createElement("button"); b.type = "button"; b.className = "pd-top"; b.textContent = "↑"; b.setAttribute("aria-label","回到頂端");
+    b.onclick = ()=>sb.scrollTo({top:0, behavior:"smooth"});
+    sheet.appendChild(b);
+  }
+  b.style.bottom = (sheet.clientHeight - sb.offsetTop - sb.offsetHeight + 14) + "px";   // 停在「加入購物車」那條的上方
+  b.hidden = sb.scrollTop < 400;
+}, true);
+</script>
 </body>
 </html>
