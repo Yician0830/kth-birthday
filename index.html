@@ -1818,7 +1818,7 @@ function renderGrid(){
   if(typeof renderHome==="function") renderHome();
 }
 /* ---- 商品詳細視窗：大圖＋小縮圖、說明、款式按鈕 ---- */
-const MAX_OPT_BTNS = 8;   // 款式超過這個數量就改用下拉選單
+const MAX_OPT_BTNS = 10;   // 款式超過這個數量就改用下拉選單
 let pd = {id:"", opt:"", img:0};
 function openDetail(id){
   pd = {id, opt:"", img:0, qty:1};
@@ -3453,6 +3453,9 @@ html:root:root body .vcard .vcard-in p:first-child{letter-spacing:.28em}
 </script>
 <style>
 /* ---- 商品詳情：整頁顯示（不是彈跳視窗） ---- */
+html:root:root body .sheet.pd .pd-more img:not(#_){max-width:600px;margin:12px auto 0}   /* 說明圖不要撐滿整頁 */
+html:root:root body .sheet.pd .obs:not(#_){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}   /* 款式一行 5 個 */
+html:root:root body .sheet.pd .obs .ob:not(#_){width:100%;min-width:0;margin:0;padding:8px 4px;line-height:1.3;overflow-wrap:anywhere}
 .pd-qty h4{margin:0 0 8px;font-size:14px}
 html:root:root body .pd-qty .qty:not(#_){display:inline-flex;align-items:center;width:auto;border:1px solid #ddd;border-radius:8px}
 html:root:root body .pd-qty .qty button:not(#_){width:44px;height:40px;font-size:18px;border:0;background:transparent}
