@@ -1525,28 +1525,32 @@ function countdown(ms){
 /* ---- 預購登記品項：當成一般商品顯示，按鈕改為「登記」（後台仍在 grab.html#admin） ---- */
 const GRAB_GROUP = "預購登記";
 const GRAB_RULES = ["先登記，買到才付款；收到通知後 24 小時內匯款","數量有限時，依登記順序分配","已登記並購買完成者，不接受任何理由取消","未付款者之後無法再跟團，並列入黑名單","官方有限購時，到達限購數量後停止接單"];
+function grabToProducts(items){
+  return items.map(x=>({ id:"grab:"+x.code, code:x.code, grab:true, name:String(x.name), price:Number(x.price)||0,
+      image:x.image||"", category:x.category||GRAB_GROUP, group:x.group||"預購", description:x.description||"",
+      stock:999, options:(x.opts||[]).map(n=>({name:String(n), stock:999})), tag:"預購", end:typeof x.end==="number" ? x.end : parseTime(x.end) }));
+}
 async function fetchGrab(){
   try{
     const j = await (await fetch(CONFIG.ORDER_API_URL, {method:"POST", body:JSON.stringify({action:"grabList"})})).json();
     if(!j.ok) throw new Error(j.error);
-    return j.items.map(x=>({ id:"grab:"+x.code, code:x.code, grab:true, name:String(x.name), price:Number(x.price)||0,
-      image:x.image||"", category:x.category||GRAB_GROUP, group:x.group||"預購", description:x.description||"",
-      stock:999, options:(x.opts||[]).map(n=>({name:String(n), stock:999})), tag:"預購", end:typeof x.end==="number" ? x.end : parseTime(x.end) }));
+    return grabToProducts(j.items);
   }catch(e){ return products.filter(p=>p.grab); }   // 暫時讀不到就沿用上次的
 }
 async function fetchLive(){
-  // 預購品項最多多等 1.5 秒；更慢就先顯示一般商品（沿用上次的預購），讀到後再補上
-  const grabReq = fetchGrab();
-  const grabSoon = Promise.race([grabReq, new Promise(r=>setTimeout(()=>r(null), 1500))]);
   const u = CONFIG.ORDER_API_URL + (CONFIG.ORDER_API_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
   const r = await fetch(u, {cache:"no-store"});
   const j = await r.json();
   if(!j.ok) throw new Error(j.error || "fail");
-  return j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)})).concat(await grabSoon.then(g=>{
-    if(g) return g;
-    grabReq.then(late=>setTimeout(()=>{ products = products.filter(p=>!p.grab).concat(late); saveProducts(); renderChips(); renderGrid(); }, 0));
-    return products.filter(p=>p.grab);
-  }));
+  const list = j.products.map(x=>({...x, price:Number(x.price)||0, stock:x.stock===null?999:Number(x.stock), options:normOpts(x.options)}));
+  // 後端有一起回傳預購品項就直接用（只送一個請求）
+  if(Array.isArray(j.grab)) return list.concat(grabToProducts(j.grab));
+  // 沒有的話才另外讀：最多多等 1.5 秒，更慢就先顯示一般商品，讀到後再補上
+  const grabReq = fetchGrab();
+  const g = await Promise.race([grabReq, new Promise(res=>setTimeout(()=>res(null), 1500))]);
+  if(g) return list.concat(g);
+  grabReq.then(late=>setTimeout(()=>{ products = products.filter(p=>!p.grab).concat(late); saveProducts(); renderChips(); renderGrid(); }, 0));
+  return list.concat(products.filter(p=>p.grab));
 }
 /* 記住上次的商品清單：再次開啟時先顯示，再到背景更新（價格、庫存以下單時伺服器為準） */
 function saveProducts(){ try{ localStorage.setItem("shop_products", JSON.stringify({t:Date.now(), p:products})); }catch(e){} }
