@@ -1428,11 +1428,11 @@ function rowsToProducts(rows){
 /* ---- 款式（試算表 options 欄：款式A:30、款式B:20、款式C） ---- */
 function parseOptions(s){
   return String(s||"").split(/[,，、\n|]+/).map(x=>x.trim()).filter(Boolean).map(x=>{
-    const m = x.match(/^(.*?)[:：]\s*(\d+)$/);
-    return m ? {name:m[1].trim(), stock:Number(m[2])} : {name:x, stock:null};
+    const m = x.match(/^(.*?)(?:\s*[=＝]\s*\$?\s*(\d+))?(?:\s*[:：]\s*(\d+))?$/);
+    return m ? {name:m[1].trim(), price:Number(m[2])||0, stock:m[3]===undefined?null:Number(m[3])} : {name:x, price:0, stock:null};
   }).filter(o=>o.name);
 }
-function normOpts(a){ return (a||[]).map(o=>({name:o.name, stock:(o.stock===null||o.stock===undefined)?999:Number(o.stock)})); }
+function normOpts(a){ return (a||[]).map(o=>({name:o.name, price:Number(o.price)||0, stock:(o.stock===null||o.stock===undefined)?999:Number(o.stock)})); }
 function keyOf(id,opt){ return opt ? id+"||"+opt : id; }
 function splitKey(k){ const i=k.indexOf("||"); return i<0 ? {id:k,opt:""} : {id:k.slice(0,i),opt:k.slice(i+2)}; }
 function imgsOf(p){ return String(p.image||"").split(/[\s|]+/).filter(Boolean); }
@@ -1633,13 +1633,14 @@ let coGrp = null;   // 結帳時只結這個團（null＝整個購物車）
 const checkoutItems = () => { const a = cartItems(); return coGrp===null ? a : a.filter(x=>grpKey(x.p)===coGrp); };
 const orderBal = items => { const x = items.find(i=>balOf(i.p)>0); return x ? balOf(x.p) : 0; };
 /* 優惠價：同一商品（款式可合併）買滿 deal_qty 個，每個算 deal_price */
-const hasDeal = p => Number(p.deal_qty)>1 && Number(p.deal_price)>0 && Number(p.deal_price)<p.price;
+const priceOf = (p, opt) => { const o = (p.options||[]).find(x=>x.name===opt); return (o && o.price) || p.price; };   // 款式有自己的價格就用它
+const hasDeal = p => !(p.options||[]).some(o=>o.price) && Number(p.deal_qty)>1 && Number(p.deal_price)>0 && Number(p.deal_price)<p.price;
 const sameQty = (p, items) => items.reduce((s,x)=>s+(x.p.id===p.id?x.q:0),0);
-const unitPrice = (p, items) => hasDeal(p) && sameQty(p,items)>=Number(p.deal_qty) ? Math.round(Number(p.deal_price)) : p.price;
-const itemsTotal = items => items.reduce((s,x)=>s+unitPrice(x.p,items)*x.q,0);
+const unitPrice = (p, items, opt) => hasDeal(p) && sameQty(p,items)>=Number(p.deal_qty) ? Math.round(Number(p.deal_price)) : priceOf(p,opt);
+const itemsTotal = items => items.reduce((s,x)=>s+unitPrice(x.p,items,x.opt)*x.q,0);
 const dealLine = p => hasDeal(p) ? `<p class="bonus deal">🏷️ ${Number(p.deal_qty)} 個以上，每個 ${fmt(Math.round(p.deal_price))}</p>` : "";
-function cartPrice(p, items){
-  if(!hasDeal(p)) return fmt(p.price);
+function cartPrice(p, items, opt){
+  if(!hasDeal(p)) return fmt(priceOf(p,opt));
   const need = Number(p.deal_qty)-sameQty(p,items), u = unitPrice(p,items);
   return u<p.price ? `<s>${fmt(p.price)}</s> <b class="deal-now">${fmt(u)}　優惠價</b>` : `${fmt(p.price)}　再加 ${need} 個享優惠價`;
 }
@@ -1806,7 +1807,7 @@ function drawDetail(){
       <div class="pd-pic">${ims.length ? `<img class="pd-main" src="${esc(ims[pd.img]||ims[0])}" alt="${esc(p.name)}">` : ""}
         ${ims.length>1 ? `<div class="pd-thumbs">${ims.map((u,i)=>`<button type="button" data-pdimg="${i}" aria-pressed="${i===pd.img}" aria-label="第 ${i+1} 張圖"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
       <div class="pd-info"><span class="cat">${esc(shopOf(p))}</span><h3 class="name">${esc(p.name)}</h3>
-        <span class="price">${fmt(p.price)}</span>
+        <span class="price">${fmt(priceOf(p,pd.opt))}</span>
         ${stageBar(p)}${payLine(p)}${whenLine}${bonusLine(p)}${dealLine(p)}
         ${sel}
         ${!off && !url && !p.grab ? `<div class="pd-qty"><h4>選擇數量</h4><div class="qty"><button type="button" data-pdq="-1" aria-label="減少">−</button><output></output><button type="button" data-pdq="1" aria-label="增加">＋</button></div></div>` : ""}
@@ -1825,6 +1826,7 @@ function drawDetail(){
 // 詳情頁數量：上限＝庫存與限購取小的，再扣掉購物車裡已有的
 function syncQty(){
   const box = $("#layer .pd-qty"), p = products.find(x=>x.id===pd.id); if(!box || !p) return;
+  const tag = document.querySelector(".pd-info .price"); if(tag) tag.innerHTML = fmt(priceOf(p,pd.opt));
   const max = Math.max(1, Math.min(stockOf(p,pd.opt), limitOf(p)) - (cart[keyOf(p.id,pd.opt)]||0));
   pd.qty = Math.min(Math.max(1, pd.qty||1), max);
   box.querySelector("output").textContent = pd.qty;
@@ -1995,7 +1997,7 @@ function renderCart(notes){
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b">${box}${items.map(({k,p,opt,q})=>`<div class="line">
       <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
-      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items)}</span></div>
+      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items,opt)}</span></div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
     <div class="sheet-f">
@@ -2112,7 +2114,7 @@ async function submitOrder(e){
   if(!$("#fAgree").checked){ $("#agreeErr").textContent="請先勾選同意以上事項。"; $("#fAgree").focus(); return; }
   $("#agreeErr").textContent="";
   const sel = checkoutItems();
-  const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:unitPrice(p,sel),qty:q}));
+  const items = sel.map(({p,opt,q})=>({id:p.id,opt,name:p.name+(opt?"｜"+opt:""),price:unitPrice(p,sel,opt),qty:q}));
   if(!items.length){ err.textContent="購物車是空的。"; return; }
   const total = itemsTotal(sel);
   const btn=$("#submitBtn"); btn.disabled=true; btn.textContent="送出中…";
@@ -2716,7 +2718,7 @@ function renderGrab(p, opt){
   openSheet(`<div class="sheet-h"><h3>預購登記</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <form id="grabForm" style="display:flex;flex-direction:column;min-height:0;flex:1">
       <div class="sheet-b">
-        <p style="margin:12px 0 0;font-weight:700">${esc(p.name)}${opt?"｜"+esc(opt):""}　${fmt(p.price)}</p>
+        <p style="margin:12px 0 0;font-weight:700">${esc(p.name)}${opt?"｜"+esc(opt):""}　${fmt(priceOf(p,opt))}</p>
         <div class="f"><label for="gQty">數量</label><input id="gQty" name="qty" type="number" min="1" value="1" required></div>
         <div class="f"><label for="gName">姓名</label><input id="gName" name="name" autocomplete="name" value="${esc(by.name)}" required></div>
         <div class="f"><label for="gEmail">電子信箱（通知結果用）</label><input id="gEmail" name="email" type="email" autocomplete="email" value="${esc(by.email)}" required></div>
