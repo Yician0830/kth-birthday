@@ -1,0 +1,15 @@
+@import url('https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Playfair+Display:wght@500;700&display=swap');
+.vcard{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(33,20,58,.62);animation:vc-in .6s ease both}
+.vcard-in{position:relative;width:100%;max-width:320px;box-sizing:border-box;padding:40px 28px 30px;text-align:center;background:radial-gradient(circle at 50% 0,#7a54b4,#5B3A8E 55%,#46296f);color:#fff;border-radius:22px!important;box-shadow:0 24px 60px rgba(20,8,45,.45);font-family:serif;outline:none}
+.vcard-in::before{content:"";position:absolute;inset:9px;border:1px solid rgba(240,217,160,.6);border-radius:15px!important;pointer-events:none}
+.vcard-in p{margin:0;line-height:1.8}
+.vcard-in .d{font-variant-numeric:lining-nums;margin:6px 0 14px;font-size:64px;font-weight:700;line-height:1.1;color:#f0d9a0}
+.vcard-in .h{font-size:22px;font-weight:700}
+html:root:root body .vcard button:not(#_){position:relative;margin-top:24px;width:100%;padding:13px;border:0!important;border-radius:999px!important;outline:none!important;background:linear-gradient(180deg,#fbeec6,#ecd08c)!important;color:#46296f!important;box-shadow:0 6px 16px rgba(20,8,45,.3)!important;font:700 16px/1.4 sans-serif;letter-spacing:.12em;cursor:pointer;transition:transform .15s,filter .15s}
+html:root:root body .vcard button:not(#_):hover{filter:brightness(1.05);transform:translateY(-1px)}
+html:root:root body .vcard button:not(#_):active{transform:translateY(1px)}
+html:root:root body .vcard button:not(#_):focus-visible{outline:2px solid #f0d9a0!important;outline-offset:3px!important}
+html:root:root body .vcard .vcard-in,html:root:root body .vcard .vcard-in *:not(#_){font-family:'Playfair Display','LXGW WenKai TC',serif!important}
+html:root:root body .vcard .vcard-in p:first-child{letter-spacing:.28em}
+@keyframes vc-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.vcard{animation:none}}

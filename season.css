@@ -1,0 +1,71 @@
+/* ===== 泰亨生日版（html.bday，12/26～12/30） ===== */
+.bdaybar{display:none}
+.bday .bdaybar{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;padding:14px 12px;background:var(--surface);border-top:1px solid #c9a45c;border-bottom:1px solid #c9a45c;font-family:var(--font-serif);color:var(--accent);letter-spacing:.14em;text-align:center}
+.bdaybar span{font-size:18px;font-weight:700}
+.bdaybar b{font-size:24px;color:#9a7428}
+.bday header.top{padding-top:16px}
+.bday .brand::after{content:"";position:absolute;left:0;top:-13px;width:26px;height:22px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%2034%27%3E%3Cg%20fill%3D%27%23fffaf0%27%20stroke%3D%27%236b4a32%27%20stroke-width%3D%272%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Ccircle%20cx%3D%2731%27%20cy%3D%279%27%20r%3D%276%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2720%27%20rx%3D%2715%27%20ry%3D%2713%27/%3E%3C/g%3E%3Cg%20fill%3D%27%236b4a32%27%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2718%27%20r%3D%271.8%27/%3E%3Cellipse%20cx%3D%2720%27%20cy%3D%2723%27%20rx%3D%272.6%27%20ry%3D%271.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+
+/* 生日版：頂端三角旗 */
+.bday header.top::after{content:"";position:absolute;left:0;right:0;top:100%;height:17px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2796%27%20height%3D%2717%27%20viewBox%3D%270%200%2096%2017%27%3E%3Cpath%20d%3D%27M4%203.2h16l-8%2013z%27%20fill%3D%27%238257d9%27/%3E%3Cpath%20d%3D%27M28%203.2h16l-8%2013z%27%20fill%3D%27%23f1c24b%27/%3E%3Cpath%20d%3D%27M52%203.2h16l-8%2013z%27%20fill%3D%27%23b9a3f0%27/%3E%3Cpath%20d%3D%27M76%203.2h16l-8%2013z%27%20fill%3D%27%23f1c24b%27/%3E%3Cpath%20d%3D%27M0%201Q12%206%2024%201Q36%206%2048%201Q60%206%2072%201Q84%206%2096%201%27%20fill%3D%27none%27%20stroke%3D%27%238d84a3%27%20stroke-opacity%3D%27.6%27/%3E%3C/svg%3E") repeat-x left top/96px 17px}
+/* 生日版：橫幅裡的倒數 */
+.bday .bdaybar{flex-wrap:wrap;row-gap:4px;margin-top:22px}
+.bdaybar small{flex-basis:100%;font-size:13px;letter-spacing:.08em;color:var(--fg)}
+.bdaybar small:empty{display:none}
+/* 生日版：下單成功的蛋糕 */
+.bcake{display:block;width:132px;height:auto;margin:2px auto 8px;overflow:visible}
+.bcake .fl{transform-box:fill-box;transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){
+  .bcake .ck{animation:bc-in .5s cubic-bezier(.2,.8,.3,1.3) both}
+  .bcake .fl{animation:bc-lit .35s both,bc-fl 1.1s ease-in-out infinite}
+  .bcake .f1{animation-delay:.55s,.9s}.bcake .f2{animation-delay:.75s,1.1s}.bcake .f3{animation-delay:.95s,1.3s}
+  @keyframes bc-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes bc-lit{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+  @keyframes bc-fl{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.15,.92) rotate(3deg)}}
+}
+
+/* ===== 跨年版（html.ny，12/31～1/3） ===== */
+.nybar{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:14px;padding:14px 12px;background:#efe9fc;border-top:2px solid #c9a45c;border-bottom:2px solid #c9a45c;color:#3b2d66;text-align:center;font-family:var(--font-serif)}
+.nybar span{font-size:14px;letter-spacing:.14em;color:#6a4fb3}
+.nybar b{font-size:28px;line-height:1.3;letter-spacing:.06em;color:#8a5a0a;font-variant-numeric:tabular-nums}
+.fireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.nyfw{display:block;width:150px;height:auto;margin:2px auto 8px;overflow:visible}
+.nyfw g{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+  .nyfw g{animation:nyfw .8s cubic-bezier(.2,.8,.3,1) both}
+  .nyfw .f2{animation-delay:.3s}.nyfw .f3{animation-delay:.6s}
+  @keyframes nyfw{from{opacity:0;transform:scale(.1)}to{opacity:1;transform:none}}
+}
+
+/* 生日版：留言區的賣家頭貼戴生日帽 */
+.bday .ch-av:not(.ghost)::after{content:"";position:absolute;left:-6px;top:-14px;width:21px;height:24px;transform:rotate(-22deg);pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36'%3E%3Cpath d='M16 6 29 32Q16 37 3 32z' fill='%238257d9'/%3E%3Cpath d='M11.5 15 21.5 17.5 23 20.5 10 17.5zM7 24 25.5 28 27 31 5.5 27z' fill='%23f1c24b'/%3E%3Ccircle cx='16' cy='6' r='4.5' fill='%23f1c24b' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ===== 積雪：開團一覽與搜尋框上緣，隨飄雪時間慢慢變厚（--snow 由程式設定 0～1） ===== */
+.winter .ov-box,.winter .searchbox{position:relative}
+.winter.snowing .ov-box::before,.winter.snowing .searchbox::before{content:"";position:absolute;left:-3px;right:-3px;top:-18px;height:30px;pointer-events:none;z-index:2;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20400%2030%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20d%3D%22M0%2021C0%2012%2014%209%2030%2011C48%203%2078%202%20100%209C122%204%20140%208%20158%2010C182%201%20222%200%20244%208C268%205%20286%203%20308%209C332%202%20366%204%20380%2011C392%2010%20400%2013%20400%2021C392%2023%20384%2019%20374%2020C368%2021%20368%2027%20361%2027C354%2027%20355%2020%20346%2019C318%2017%20300%2022%20270%2020C258%2019%20258%2025%20250%2025C242%2025%20243%2019%20232%2019C200%2017%20176%2022%20140%2020C128%2019%20128%2029%20119%2029C110%2029%20112%2020%20100%2019C76%2017%2060%2022%2040%2020C32%2019%2032%2025%2025%2025C18%2025%2018%2019%2012%2020C8%2021%203%2023%200%2021Z%22%20fill%3D%22%23f0f7fe%22/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 1px 1px rgba(110,160,220,.1));
+  transform-origin:50% 18px;transform:scaleY(var(--snow,.15));transition:transform 1s linear}
+.winter.snowing #ov{padding:18px 4px 0}
+.winter.snowing .ov-box+.ov-box{margin-top:26px}
+.winter.snowing .searchbox{margin-top:22px}
+/* ===== 送貨進度條 ===== */
+.sb{margin:8px 0 6px}
+.sb-road{position:relative;height:6px;margin-top:40px;border-radius:99px;background:var(--line)}
+.sb-road i{display:block;height:100%;border-radius:99px;background:var(--accent);animation:sbfill 1.4s ease-out}
+.sb-road span{position:absolute;bottom:6px;--w:32px;width:var(--w);left:calc((100% - var(--w)) * var(--p));color:var(--accent);animation:sbgo 1.4s ease-out}
+.sb.xs .sb-road span{--w:104px}
+.ny .sb-road span{--w:48px}   /* 跨年版：煙火火箭 */
+.sb-road span svg{display:block;width:100%;height:auto;overflow:visible}
+.sb-names{display:flex;justify-content:space-between;margin-top:8px;font-size:12px}
+.sb-names b{font-weight:500;color:var(--muted)}
+.sb-names b.on{font-weight:800;color:var(--accent)}
+@keyframes sbfill{from{width:0}}
+@keyframes sbgo{from{left:0}}
+/* 撥雪：程式用遮罩挖掉撥過的地方 */
+.winter.snowing .searchbox::before{-webkit-mask-image:var(--brush,none);mask-image:var(--brush,none)}
+.snowbit{position:fixed;z-index:9;width:7px;height:7px;border-radius:50%;background:#e8f3fd;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.sb-road i,.sb-road span{animation:none}}
+.tlmore summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);padding:6px 0}
+.tlmore .tl{overflow-x:clip}
+.sheet-b{overflow-x:hidden}
+@media (max-width:420px){.sb-names{font-size:10.5px}}
