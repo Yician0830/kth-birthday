@@ -3186,18 +3186,6 @@ function renderHome(){
 })();
 </script>
 <script>
-/* ---- 首頁祝福語：依日期自動換，要改文字改這裡 ---- */
-(function(){
-  const sb = document.querySelector(".searchbox"); if(!sb) return;
-  const d = new Date(), m = d.getMonth()+1, day = d.getDate();
-  const bday = new URLSearchParams(location.search).has("bday");
-  const text = m===12 || bday ? (bday || day>=26 ? "泰亨生日快樂 💜" : "🎄 聖誕快樂，願你事事順心")
-             : d >= new Date(2027,1,5) && d < new Date(2027,1,21) ? "🐑 新年快樂，羊年平安順心"   // 2027 農曆過年：除夕～元宵
-             : m<=2 ? `🎆 新年快樂，${d.getFullYear()} 事事順心` : "💜 歡迎光臨，願你收藏順利";
-  const hero = document.createElement("p"); hero.id = "hero"; hero.textContent = text; sb.before(hero);
-})();
-</script>
-<script>
 /* ---- 跨年版：倒數橫幅＋煙火（html 有 .ny 才執行） ---- */
 (function(){
   if(!document.documentElement.classList.contains("ny")) return;
