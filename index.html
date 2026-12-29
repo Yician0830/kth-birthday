@@ -1206,7 +1206,9 @@ const CONFIG = {
   ORDER_API_URL: "https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlcwvpKMb9-tGDxnFFrqPyu9-6SDcXlY89G94BNSleA/exec",
   CURRENCY: "NT$",
   // 首頁輪播大圖：一行一張 { img:"圖片網址", grp:"點了要開的團名（可留空）" }；留空陣列＝自動用開團中商品的圖
-  BANNERS: [],
+  BANNERS: [
+  { img:"BANNER.png", grp:"2026生日周邊" },
+],
   // 首頁公告跑馬燈：一行一則，例如 "2026/12/29 訂單通知上線囉"；留空陣列就不顯示
   // 「公告」分頁發布成 CSV 的網址（欄位：位置、內容、顯示）；留空就用下面兩行的文字
   NEWS_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxJfqIWpbFrGB2E9ayunwo7i8nPfiDA2wJvRu9Equ5eA32Ka8KBpRTFl3_EL9cWYwH6VdGTmPqzGI6/pub?gid=1843607491&single=true&output=csv",
