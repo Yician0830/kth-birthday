@@ -1168,9 +1168,10 @@ html body #home .hm-cats b{letter-spacing:.06em}
   <div class="acts"><button class="cart-btn" id="openNotice" aria-label="常見問題" title="常見問題"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>FAQ</span></button><button class="cart-btn" id="openWish" aria-label="許願" title="許願"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup" aria-label="查詢訂單" title="查詢訂單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>查詢訂單</span></button>
     <button class="cart-btn" id="openCart" aria-label="開啟購物車"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>購物車</span> <span class="n" id="cartN">0</span></button></div>
 </div>
-<div class="payremind" id="payRemind" role="alert" hidden></div></header>
+<div class="payremind" id="payRemind" role="alert" hidden></div>
+<nav class="menu" id="menu" aria-label="分類選單"></nav></header>
 
-<nav class="menu" id="menu" aria-label="分類選單"></nav>
+
 <main class="wrap">
   <div class="closeremind" id="closeRemind" role="status" hidden></div>
   <section class="intro">
@@ -3078,7 +3079,7 @@ function renderHome(){
   const pins = products.filter(p=>pinRank(p)<1e9).sort((a,b)=>pinRank(a)-pinRank(b));
   const pinHtml = pins.length ? `<h2 class="pin-h">📌 釘選商品</h2><div class="hm-cats">${pins.map(p=>`<button type="button" data-item="${esc(p.id)}">${pic(p)}<em class="${stOf(p)==="開團中"?"on":""}">${stOf(p)}</em><b>${esc(p.name)}</b></button>`).join("")}</div>` : "";
   const keep = [...home.querySelectorAll(".hb-t,.hr")].map(el=>el.scrollLeft);
-  home.innerHTML = homeTop() + liveRail() + pinHtml + `<h2>商品分類</h2><div class="hm-cats">${tiles}</div>` + hotRail();
+  home.innerHTML = homeTop() + liveRail() + pinHtml + hotRail() + `<h2>商品分類</h2><div class="hm-cats">${tiles}</div>`;
   home.querySelectorAll(".hb-t,.hr").forEach((el,i)=>{ el.scrollLeft = keep[i]||0; });
 }
 (function(){
@@ -3378,6 +3379,21 @@ html:root:root:root body :is(button,.btn,a.add,a.ct,a.lkb,input,select,textarea,
 html:root:root:root body :is(.totop,.bgm-btn,.snowtoggle,.pd-top,.lb-x,.lb-a,.ch-av,.ch-av img,.pin):not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:50%!important}
 /* 分類分頁只用底線，不要圓角 */
 html:root:root:root body :is(.menu,.sertabs) button:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:0!important}
+/* 分類選單跟著店名列固定在上方；--hdr 是上方固定列的高度 */
+html body header.top{padding-bottom:0}
+html body header.top .menu{padding-top:4px;border-bottom:0}
+@media (min-width:900px){
+  html body main.wrap:has(#ov:not([hidden]))>#ov{top:calc(var(--hdr,130px) + 12px);max-height:calc(100dvh - var(--hdr,130px) - 24px)}
+}
+#grid,.card{scroll-margin-top:calc(var(--hdr,110px) + 8px)}
 </style>
+<script>
+(function(){
+  const h = document.querySelector("header.top");
+  const set = () => document.documentElement.style.setProperty("--hdr", h.offsetHeight + "px");
+  if(window.ResizeObserver) new ResizeObserver(set).observe(h);
+  set();
+})();
+</script>
 </body>
 </html>
