@@ -1642,7 +1642,7 @@ function moreHtml(p){
   const body = String(p.description||"").split(/\r?\n/).map(l=>{
     const m = l.trim().match(MORE_RE); if(!m || !m[2]) return "";
     if(!m[1]) return `<p>${esc(m[2])}</p>`;
-    return m[2].split(/[\s|]+/).filter(u=>/^(https?:\/\/|\.{0,2}\/|[\w-]+[\/.])/.test(u)).map(u=>`<img src="${esc(u)}" alt="${esc(p.name)} 介紹圖" loading="lazy">`).join("");
+    return m[2].split(/[\s|]+/).filter(Boolean).map(u=>`<img src="${esc(u)}" alt="${esc(p.name)} 介紹圖" loading="lazy">`).join("");
   }).join("");
   return body ? `<section class="pd-more"><h4>商品說明</h4>${body}</section>` : "";
 }
