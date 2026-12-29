@@ -270,7 +270,7 @@ form input:focus,form select:focus,form textarea:focus{outline:2px solid var(--a
 .payremind{border-radius:14px}
 
 .queue{background:color-mix(in srgb,var(--bg) 90%,transparent)}
-.qbox{border-color:var(--lilac);border-radius:22px;box-shadow:0 20px 50px -20px color-mix(in srgb,var(--accent) 60%,transparent)}
+.qbox{border-color:var(--lilac);border-radius:22px!important;box-shadow:0 20px 50px -20px color-mix(in srgb,var(--accent) 60%,transparent)}
 .qbar{background:var(--lilac-soft)}
 .qbar::after{background:linear-gradient(90deg,var(--lilac),var(--accent))}
 
@@ -3341,6 +3341,7 @@ html:root body :is(.ch-av,.ch-av img):not(#_){border-radius:50%!important}
 .hb-t::-webkit-scrollbar,.hr::-webkit-scrollbar{display:none}
 html body #home .hb-s{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:16/10;border:0;border-radius:14px!important;overflow:hidden;background:#f4f4f4;padding:0}
 html body #home .hb-s img{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;background:transparent}
+@media (min-width:761px){html body #home .hb-s{aspect-ratio:auto;height:clamp(280px,48vh,440px)}}   /* 電腦版橫幅高度上限 */
 .hb-d{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:6px;pointer-events:none}
 .hb-d i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.2)}
 .hb-d i.on{background:#5B3A8E}
@@ -3410,12 +3411,19 @@ body.has-bar .bgm-btn{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 })();
 </script>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Playfair+Display:wght@500;700&display=swap');
 .vcard{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(33,20,58,.62);animation:vc-in .6s ease both}
-.vcard-in{width:100%;max-width:320px;box-sizing:border-box;padding:36px 24px 24px;text-align:center;background:#5B3A8E;color:#fff;border:1px solid #c9a45c;outline:6px solid #5B3A8E;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:serif}
+.vcard-in{position:relative;width:100%;max-width:320px;box-sizing:border-box;padding:40px 28px 30px;text-align:center;background:radial-gradient(circle at 50% 0,#7a54b4,#5B3A8E 55%,#46296f);color:#fff;border-radius:22px!important;box-shadow:0 24px 60px rgba(20,8,45,.45);font-family:serif;outline:none}
+.vcard-in::before{content:"";position:absolute;inset:9px;border:1px solid rgba(240,217,160,.6);border-radius:15px!important;pointer-events:none}
 .vcard-in p{margin:0;line-height:1.8}
-.vcard-in .d{margin:6px 0 14px;font-size:64px;font-weight:700;line-height:1.1;color:#f0d9a0}
+.vcard-in .d{font-variant-numeric:lining-nums;margin:6px 0 14px;font-size:64px;font-weight:700;line-height:1.1;color:#f0d9a0}
 .vcard-in .h{font-size:22px;font-weight:700}
-html:root:root body .vcard button:not(#_){margin-top:24px;width:100%;padding:12px;border:0!important;background:#fff!important;color:#5B3A8E!important;font:700 16px/1.4 sans-serif;cursor:pointer}
+html:root:root body .vcard button:not(#_){position:relative;margin-top:24px;width:100%;padding:13px;border:0!important;border-radius:999px!important;outline:none!important;background:linear-gradient(180deg,#fbeec6,#ecd08c)!important;color:#46296f!important;box-shadow:0 6px 16px rgba(20,8,45,.3)!important;font:700 16px/1.4 sans-serif;letter-spacing:.12em;cursor:pointer;transition:transform .15s,filter .15s}
+html:root:root body .vcard button:not(#_):hover{filter:brightness(1.05);transform:translateY(-1px)}
+html:root:root body .vcard button:not(#_):active{transform:translateY(1px)}
+html:root:root body .vcard button:not(#_):focus-visible{outline:2px solid #f0d9a0!important;outline-offset:3px!important}
+html:root:root body .vcard .vcard-in,html:root:root body .vcard .vcard-in *:not(#_){font-family:'Playfair Display','LXGW WenKai TC',serif!important}
+html:root:root body .vcard .vcard-in p:first-child{letter-spacing:.28em}
 @keyframes vc-in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){.vcard{animation:none}}
 </style>
@@ -3430,7 +3438,8 @@ html:root:root body .vcard button:not(#_){margin-top:24px;width:100%;padding:12p
   el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","生日祝福卡");
   el.innerHTML = '<div class="vcard-in"><p>HAPPY V DAY</p><p class="d">12.30</p><p class="h">泰亨生日快樂 💜</p><p>謝謝你今天一起來慶祝</p><button type="button">收下祝福</button></div>';
   document.body.append(el);
-  const b = el.querySelector("button"); b.focus({preventScroll:true});
+  const b = el.querySelector("button");
+  const box = el.firstChild; box.tabIndex = -1; box.focus({preventScroll:true});   // 焦點放在卡片上，打開時按鈕不會出現外框
   b.addEventListener("click", ()=>{ el.remove(); if(!preview){ try{ localStorage.setItem("shop_vcard", today); }catch(e){} } });
 })();
 </script>
