@@ -3321,6 +3321,8 @@ html:root body :is(button,.btn,.cpbtn,.lk-links a,#foot a){border-radius:14px!im
 html:root body :is(select,input,textarea){border-radius:12px!important}
 html:root body :is(.thumb,.card,.sheet,.ov-box,.ov-row,.ov-gh,.desc,#hero){border-radius:20px!important}
 html:root body .thumb{overflow:hidden}
+/* 商品卡外框不要圓角（會切到右下角按鈕），圖片與按鈕維持原本圓角 */
+html:root:root body .grid .card:not(#_){border-radius:0!important}
 html:root body :is(.tag,.cart-btn .n,.sertabs button,#home .hm-cats em){border-radius:999px!important}
 html:root body #home .hm-cats :is(button,img,.hm-no){border-radius:20px!important}
 /* 縮小留白 */
