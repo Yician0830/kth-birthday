@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout: sticky top bar, filter chips, 2-col (mobile) to 4-col product grid, bottom-sheet cart. */
 :root{
@@ -1731,7 +1731,6 @@ function renderGrid(){
   const gl = grp ? products.filter(p=>grpKey(p)===grp) : [];
   const gLive = gl.filter(p=>stOf(p)==="開團中");
   const gEnds = [...new Set(gLive.filter(p=>p.end).map(p=>p.end))].sort((a,b)=>a-b);
-  const sharedEnd = !!grp && gLive.length>0 && gLive.every(p=>p.end) && gEnds.length===1;
   if(gh){
     if(grp){
       const ends = gEnds;
@@ -1746,15 +1745,14 @@ function renderGrid(){
     const out = soldOut(p), st = saleState(p), off = out || st!=="live";
     const url = buyUrl(p);
     const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
-      : (st==="live" && p.end && !sharedEnd ? `<p class="when">販售至 ${when(p.end)}</p>` : "");
+      : (st==="live" && p.end ? `<p class="when">截止 ${when(p.end)}</p>` : "");
     const ims = imgsOf(p);
     const img = ims.length>1
       ? `<div class="slides">${ims.map((u,i)=>`<img src="${esc(u)}" alt="${esc(p.name)} ${i+1}" loading="lazy" onerror="this.remove()">`).join("")}</div><button class="arr prev" data-dir="-1" aria-label="上一張">‹</button><button class="arr next" data-dir="1" aria-label="下一張">›</button><div class="dots">${ims.map((u,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div>`
       : (ims.length ? `<img src="${esc(ims[0])}" alt="${esc(p.name)}" loading="lazy" onerror="this.remove()">` : "");
     return `<article class="card${(st==="ended"||out)?" ended":""}" id="card-${esc(p.id)}">
       <div class="thumb">${img}${pinRank(p)<1e9?'<span class="pin" title="釘選商品">📌</span>':""}<span class="ph">${esc(p.name.slice(0,1))}</span>${st==="soon"?'<span class="tag">尚未開賣</span>':st==="ended"?'<span class="tag out">已結束</span>':out?'<span class="tag out">已售完</span>':(p.tag||url?`<span class="tag">${esc(p.tag||"現貨")}</span>`:"")}</div>
-      <div class="info"><span class="cat">${esc(shopOf(p))}</span><h3 class="name"><button type="button" class="nmb more" data-id="${esc(p.id)}">${esc(p.name)}</button></h3>
-      ${stageBar(p)}
+      <div class="info"><h3 class="name"><button type="button" class="nmb more" data-id="${esc(p.id)}">${esc(p.name)}</button></h3>
       <div class="cbot">
       ${whenLine}
       <div class="row"><span class="price">${listPrice(p)}</span>${url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>`
@@ -1773,6 +1771,7 @@ const MAX_OPT_BTNS = 10;   // 款式超過這個數量就改用下拉選單
 let pd = {id:"", opt:"", img:0};
 function openDetail(id){
   pd = {id, opt:"", img:0, qty:1};
+  if(history.state && history.state.pd) history.replaceState({pd:1}, "", productHash(id));   // 從推薦換到別的商品
   const b = $("#layer .pd .sheet-b"); if(b) b.scrollTop = 0;   // 從推薦點進來時回到最上面
   drawDetail();
 }
@@ -1804,7 +1803,7 @@ function drawDetail(){
   const whenLine = st==="soon" ? `<p class="when">${when(p.start)} 開賣・倒數 <b class="cd" data-t="${p.start}">${countdown(p.start)}</b></p>`
     : st==="ended" ? `<p class="when">已截止</p>` : p.end ? `<p class="when">販售至 ${when(p.end)}</p>` : "";
   const wl = (st==="live" && (!url || out) && (hasOpts(p) ? p.options.some(o=>o.stock<=0) : p.stock<=0)) ? `<button class="wl" data-id="${esc(p.id)}">有貨通知我</button>` : "";
-  openSheet(`<div class="sheet-h"><button class="x" data-act="close" aria-label="返回">‹</button><h3>商品詳情</h3></div>
+  openSheet(`<div class="sheet-h"><button class="x" data-act="close" aria-label="返回">‹</button><h3>商品詳情</h3><button type="button" class="cpbtn" data-act="share" style="margin-left:auto">分享連結</button></div>
     <div class="sheet-b"><div class="pd-grid">
       <div class="pd-pic">${ims.length ? `<img class="pd-main" src="${esc(ims[pd.img]||ims[0])}" alt="${esc(p.name)}">` : ""}
         ${ims.length>1 ? `<div class="pd-thumbs">${ims.map((u,i)=>`<button type="button" data-pdimg="${i}" aria-pressed="${i===pd.img}" aria-label="第 ${i+1} 張圖"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
@@ -2006,6 +2005,12 @@ function openSheet(inner){
   $("#layer").innerHTML = `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-modal="true">${inner}</div>`;
   $("#scrim").onclick = closeLayer;
 }
+// 購物車品項的預計出貨時間：先讀商品說明的「預計出貨：」，沒寫才用試算表的「預計到貨」欄
+function cartShip(p){
+  const ship = shipOf(p), eta = ship ? "" : etaMonth(p.eta);
+  const text = ship ? "預計出貨：" + shipLabel(ship) : eta ? "預計到貨：" + eta : "";
+  return text ? `<span style="display:block">${esc(text)}</span>` : "";
+}
 function renderCart(notes){
   const items = cartItems();
   const box = Array.isArray(notes) && notes.length ? `<div class="alert" role="alert"><b>${esc(notes.title||"庫存有變動，購物車已自動調整")}</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>${items.length?"請確認後再送出一次。":""}</div>` : "";
@@ -2019,7 +2024,7 @@ function renderCart(notes){
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b">${box}${items.map(({k,p,opt,q})=>`<div class="line">
       <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
-      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items,opt)}</span></div>
+      <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items,opt)}</span>${cartShip(p)}</div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
     <div class="sheet-f">
@@ -2766,6 +2771,30 @@ function renderGrab(p, opt){
   };
 }
 
+/* ---- 單一商品分享連結：網址結尾 #p=商品編號 ---- */
+const productHash = id => "#p=" + encodeURIComponent(id);
+async function shareProduct(){
+  const p = products.find(x=>x.id===pd.id); if(!p) return;
+  const url = location.origin + location.pathname + productHash(p.id);
+  if(navigator.share){
+    try{ await navigator.share({title:p.name, url}); return; }
+    catch(e){ if(e.name==="AbortError") return; }   // 使用者自己取消
+  }
+  toast(await copyText(url) ? "已複製商品連結" : "複製失敗，請複製上方網址列的連結");
+}
+let sharedId = (location.hash.match(/^#p=(.+)$/)||[])[1] || "";
+try{ sharedId = decodeURIComponent(sharedId); }catch(e){}
+// 從分享連結進來：打開該商品；商品清單讀完仍找不到，就提示已下架
+function openShared(loaded){
+  if(!sharedId) return;
+  const p = products.find(x=>x.id===sharedId);
+  if(!p && (!loaded || loadFailed)) return;
+  sharedId = "";
+  history.replaceState(null, "", p ? "#shop" : location.pathname + location.search);
+  if(!p){ setHome(true, false); toast("這個商品已下架"); return; }
+  activeGrp = grpKey(p); renderGrid(); openDetail(p.id);
+}
+
 /* ---- 事件 ---- */
 document.addEventListener("click", e=>{
   const trkGo = e.target.closest && e.target.closest("a.trk-go");   // 查詢貨態：先複製寄件編號，連結照常開新分頁
@@ -2792,6 +2821,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.copy==="nos"){ copyText(t.dataset.nos).then(ok=>toast(ok ? "已複製所有訂單編號" : "複製失敗，請長按編號手動複製")); return; }
   if(t.dataset.ono){ $("#lNo").value=t.dataset.ono; if(t.dataset.oemail) $("#lEmail").value=t.dataset.oemail; $("#lookForm").requestSubmit(); return; }
   const a=t.dataset.act;
+  if(a==="share") shareProduct();
   if(a==="payview") viewDue(t.dataset.no, t.dataset.email);
   if(a==="close") closeLayer();
   if(a==="cart"){ coGrp = null; renderCart(); }
@@ -2833,11 +2863,11 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.getEl
   if(CONFIG.TAGLINE){ const tg=$("#tagline"); tg.textContent=CONFIG.TAGLINE; tg.hidden=false; }
   load();
   const old = cachedProducts();
-  if(old){ products = old; renderChips(); renderGrid(); updateBadge(); restoreView(); }
+  if(old){ products = old; renderChips(); renderGrid(); updateBadge(); restoreView(); openShared(false); }
   else { const n = $("#notice"); n.hidden = false; n.textContent = "商品載入中，請稍候…"; }
   await loadProducts();
   if(!loadFailed) Object.keys(cart).forEach(k=>{ const {id,opt}=splitKey(k), p=products.find(x=>x.id===id); if(!p || buyUrl(p) || (hasOpts(p) && !opt)) delete cart[k]; else if(cart[k]>limitOf(p)) cart[k]=limitOf(p); });
-  renderChips(); renderGrid(); updateBadge(); afterLoadUi(); restoreView();
+  renderChips(); renderGrid(); updateBadge(); afterLoadUi(); restoreView(); openShared(true);
   if(location.hash==="#grab"){ const g = products.find(p=>p.grab); if(g){ activeGrp = grpKey(g); renderGrid(); $("#grid").scrollIntoView({block:"center"}); } }
   if(loadFailed){ let tries = 0; const t = setInterval(async()=>{ if(!loadFailed || ++tries > 3){ clearInterval(t); return; } await reloadProducts(); }, 5000); }   // 讀取失敗時自動再試 3 次
   (function tick(){ setTimeout(async()=>{ await refreshLive(); tick(); }, 35000 + Math.random()*25000); })(); // 每 35～60 秒（錯開時間）更新庫存
@@ -2949,13 +2979,22 @@ function homeTop(){
   const news = newsBar();
   return banner + news;
 }
-// 首頁橫向商品列：tag 欄含「熱銷」的商品排名顯示；沒有的話改列開團中／即將開賣
-function homeRail(){
-  const hot = products.filter(p=>String(p.tag||"").includes("熱銷"));
-  const list = (hot.length ? hot : products.filter(p=>stOf(p)==="開團中" || stOf(p)==="即將開賣")).slice(0,10);
+// 首頁橫向商品列
+function homeRail(title, list, ranked){
   if(!list.length) return "";
-  return `<h2>${hot.length ? "👑 熱銷商品 TOP "+list.length : "正在開團"}</h2><div class="hr">${list.map((p,i)=>{ const im = imgsOf(p)[0];
-    return `<button type="button" data-item="${esc(p.id)}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<i class="hm-no"></i>'}${hot.length?`<i class="hr-n">${i+1}</i>`:""}<b>${esc(p.name)}</b><strong>${listPrice(p)}</strong><span>${esc(soldOut(p) ? "已售完" : stOf(p))}</span></button>`; }).join("")}</div>`;
+  return `<h2>${title}</h2><div class="hr">${list.map((p,i)=>{ const im = imgsOf(p)[0];
+    const st = stOf(p), note = st==="即將開賣" ? `${when(p.start)} 開賣` : st!=="開團中" ? st : p.end ? `截止 ${when(p.end)}` : buyUrl(p) ? "現貨" : "開團中";
+    return `<button type="button" data-item="${esc(p.id)}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<i class="hm-no"></i>'}${ranked?`<i class="hr-n">${i+1}</i>`:""}<b>${esc(p.name)}</b><strong>${listPrice(p)}</strong><span>${esc(note)}</span></button>`; }).join("")}</div>`;
+}
+// 開團中（快截止的排前面）；沒有開團中的就列即將開賣
+function liveRail(){
+  const live = products.filter(p=>stOf(p)==="開團中").sort((a,b)=>(a.end||Infinity)-(b.end||Infinity));
+  return live.length ? homeRail("正在開團", live.slice(0,10)) : homeRail("即將開賣", products.filter(p=>stOf(p)==="即將開賣").sort((a,b)=>a.start-b.start).slice(0,10));
+}
+// 熱銷：tag 欄含「熱銷」的商品
+function hotRail(){
+  const hot = products.filter(p=>String(p.tag||"").includes("熱銷")).slice(0,10);
+  return homeRail("👑 熱銷商品 TOP "+hot.length, hot, true);
 }
 // 公告：開頭是日期就顯示成灰色
 function newsLine(i){
@@ -3038,9 +3077,9 @@ function renderHome(){
   const tiles = cats.map(c=>{ const all = products.filter(p=>p.category===c); const p = [...live,...soon,...all].find(x=>x.category===c && imgsOf(x)[0]); const st = live.some(x=>x.category===c) ? "開團中" : soon.some(x=>x.category===c) ? "即將開賣" : products.filter(x=>x.category===c).every(x=>stOf(x)==="已截止") ? "已截止" : "已售完"; const label = st==="開團中" && all.every(x=>buyUrl(x)) ? "現貨" : st; return `<button type="button" class="${st==="已截止"?"done":""}" data-cat="${esc(c)}">${pic(p)}<em class="${st==="開團中"?"on":""}">${label}</em><b>${esc(c)}</b></button>`; }).join("");
   const pins = products.filter(p=>pinRank(p)<1e9).sort((a,b)=>pinRank(a)-pinRank(b));
   const pinHtml = pins.length ? `<h2 class="pin-h">📌 釘選商品</h2><div class="hm-cats">${pins.map(p=>`<button type="button" data-item="${esc(p.id)}">${pic(p)}<em class="${stOf(p)==="開團中"?"on":""}">${stOf(p)}</em><b>${esc(p.name)}</b></button>`).join("")}</div>` : "";
-  const keep = [".hb-t",".hr"].map(q=>(home.querySelector(q)||{}).scrollLeft||0);
-  home.innerHTML = homeTop() + homeRail() + pinHtml + `<h2>商品分類</h2><div class="hm-cats">${tiles}</div>`;
-  [".hb-t",".hr"].forEach((q,i)=>{ const el = home.querySelector(q); if(el) el.scrollLeft = keep[i]; });
+  const keep = [...home.querySelectorAll(".hb-t,.hr")].map(el=>el.scrollLeft);
+  home.innerHTML = homeTop() + liveRail() + pinHtml + `<h2>商品分類</h2><div class="hm-cats">${tiles}</div>` + hotRail();
+  home.querySelectorAll(".hb-t,.hr").forEach((el,i)=>{ el.scrollLeft = keep[i]||0; });
 }
 (function(){
   const openGroup = g => { activeGrp = g; activeCat = "全部"; activeSt = "全部"; setHome(false, document.body.classList.contains("home")); renderChips(); renderGrid(); };
@@ -3262,7 +3301,7 @@ html:root:root body .sheet.pd .sheet-f :is(.add,.wl):not(#_){flex:1;max-width:42
   let pushed = false, skip = false;
   new MutationObserver(()=>{
     const open = !!layer.querySelector(".sheet.pd");
-    if(open && !pushed){ pushed = true; history.pushState({pd:1}, "", location.href); }
+    if(open && !pushed){ pushed = true; history.pushState({pd:1}, "", productHash(pd.id)); }
     else if(!open && pushed){ pushed = false; skip = true; history.back(); }
   }).observe(layer, {childList:true, subtree:true, attributes:true, attributeFilter:["class"]});
   addEventListener("popstate", e=>{
@@ -3321,5 +3360,24 @@ html:root:root body .menu button.srch:not(#_){position:sticky;right:0;background
   add();
 })();
 </script>
+<style id="final">
+/* ===== 定案樣式：白底黑字、紫色 #5B3A8E、圓角 6px。要改顏色或圓角只改這裡 ===== */
+html:root:root:root{--accent:#5B3A8E;--accent-fg:#fff;--glow:#8a6cbc;--lilac:#d8cdea;--lilac-soft:#f4f1f9;--xred:#5B3A8E;--xred-fg:#fff;--xgreen:#5B3A8E;--xgreen-fg:#fff;--r:6px}
+/* 主要按鈕：紫底白字 */
+html:root:root:root body :is(#openCart,.add:not(:disabled),.btn:not(.ghost):not(:disabled),.cb-go,.wl,.pd .sheet-f .add:not(:disabled),.pd .sheet-f .wl):not(#_){background:#5B3A8E!important;color:#fff!important;border:1px solid #5B3A8E!important}
+html:root:root:root body :is(#openCart,.add:not(:disabled),.btn:not(.ghost):not(:disabled),.cb-go,.wl):not(#_):hover{background:#472C72!important;border-color:#472C72!important}
+html:root:root:root body #openCart .n:not(#_){background:#fff!important;color:#5B3A8E!important}
+/* 售完／已結束的按鈕改成灰框，和可以買的分開 */
+html:root:root:root body .card.ended .add:not(#_):not(#__){background:#fff!important;color:#6b6b6b!important;border:1px solid #cfcfcf!important}
+/* 次要按鈕、選取狀態、標籤 */
+html:root:root:root body .sheet :is(.pd-unfold,.cpbtn):not(#_){background:#fff!important;color:#5B3A8E!important;border:1px solid #5B3A8E!important}
+html:root:root:root body .sheet :is(.ob[aria-pressed="true"],.pd-top):not(#_){background:#5B3A8E!important;color:#fff!important;border-color:#5B3A8E!important}
+html:root:root:root body .tag:not(.out):not(#_){background:#5B3A8E;color:#fff}
+/* 圓角：全站一種；圓形只留給頭像和浮動鈕 */
+html:root:root:root body :is(button,.btn,a.add,a.ct,a.lkb,input,select,textarea,.thumb,.tag,.bonus,.sheet:not(.pd),.ov-box,.ov-gh,.ov-row,.ov-st,.pay,.alert,.gift,.snote,.mergebox,.agree,.notice,.toast,.qbox,.hn,.hn em,.hb-s,.hr-n,#hero,.cart-btn .n,#home .hm-cats :is(button,img,.hm-no,em),#home .hr button,.sheet.pd :is(.pd-pic,.pd-info,.pd-more,.rec)):not(#_):not(#__){border-radius:var(--r)!important}
+html:root:root:root body :is(.totop,.bgm-btn,.snowtoggle,.pd-top,.lb-x,.lb-a,.ch-av,.ch-av img,.pin):not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:50%!important}
+/* 分類分頁只用底線，不要圓角 */
+html:root:root:root body :is(.menu,.sertabs) button:not(#_):not(#__):not(#___):not(#____):not(#_____){border-radius:0!important}
+</style>
 </body>
 </html>
