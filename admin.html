@@ -41,6 +41,16 @@ pre{margin:6px 0;font:inherit;white-space:pre-wrap;word-break:break-word}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
 .c .tag.s{color:var(--mut);border-color:var(--line);background:#f4f3f7}
 #moreRow[hidden]{display:none}
+#menu{display:contents}#menuBtn{display:none}
+@media (max-width:640px){
+  #menuBtn{display:inline-block}
+  #menu{display:none;width:100%;grid-template-columns:1fr 1fr;gap:8px}
+  #menu.open{display:grid}
+  header .chips{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+  #q{order:-1;flex-basis:100%!important}
+  #sheet{flex:1}
+  header .chips>*{flex:none;white-space:nowrap}
+}
 .empty{padding:40px;text-align:center;color:var(--mut);grid-column:1/-1}
 </style>
 </head>
@@ -52,9 +62,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 </div>
 <div id="app" hidden>
   <header>
-    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="grab">預購登記</button><button id="myship">匯入賣貨便</button><input id="myfile" type="file" accept=".xlsx,.xls,.csv" hidden><button id="out">登出</button></div>
-    <div class="row chips" id="chips"></div>
-    <div id="sum"></div><div id="busy" class="m" role="status"></div>
+    <div class="row"><select id="sheet"></select><input id="q" type="search" placeholder="搜尋編號／姓名／IG／信箱／末五碼"><button id="reload">重新整理</button><button id="menuBtn" aria-expanded="false" aria-controls="menu">選單 ▾</button><div id="menu"><button class="p" id="tools">通知與工具</button><button id="msgs">留言<b id="mgb"></b></button><button id="merges">合併申請<b id="mrb"></b></button><button id="wishes">許願牆</button><button id="prog">開團進度</button><button id="grab">預購登記</button><button id="myship">匯入賣貨便</button><input id="myfile" type="file" accept=".xlsx,.xls,.csv" hidden><button id="out">登出</button></div></div>
+    <div class="row chips" id="chips" aria-label="付款狀態"></div>
+    <div class="row chips" id="ships" aria-label="出貨狀態"></div>
+    <div class="row" style="justify-content:space-between"><div id="sum"></div><button id="sortDue" aria-pressed="false">依付款期限排序</button></div><div id="busy" class="m" role="status"></div>
     <div class="row chips" id="todo"></div>
   </header>
   <div id="list"></div>
@@ -77,13 +88,27 @@ const API="https://script.google.com/macros/s/AKfycbyrR44cQcIuKBX3nBzIZwkgflqJlc
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const LABEL={all:"全部",unpaid:"未付款",check:"待對帳",issue:"有問題",paid:"已對帳",cancel:"已取消"};
-let pw="",sheet="",orders=[],sel=new Set(),flt="all",busy=false;
+let pw="",sheet="",orders=[],sel=new Set(),flt="all",shipF="",dueSort=false,busy=false;
 try{pw=localStorage.getItem("adm")||sessionStorage.getItem("adm")||""}catch(e){}
 
 function cat(o){const p=o.pay;
   if(/取消/.test(p+o.ship))return"cancel";if(/有問題/.test(p))return"issue";
   if(/已付款/.test(p)&&/完成對帳/.test(p))return"paid";
   if(/待對帳|已付款/.test(p))return"check";return"unpaid"}
+const shipOf=o=>String(o.ship||"").trim()||"未出貨";
+const SHIPS=["未出貨","已到集運","運回中","到貨待下單","待出貨","已出貨","已完成"];
+const byPay=o=>flt==="all"||cat(o)===flt,byShip=o=>!shipF||shipOf(o)===shipF;
+// 付款期限轉成時間：接受毫秒數、「2026/12/31 下午 11:59」或沒寫年份的「12/31 23:59」；看不懂回傳 Infinity（排最後）
+function dueAt(v){
+  if(typeof v==="number")return v||Infinity;
+  const t=String(v||""),m=t.match(/(?:(\d{4})[\/\-.年])?(\d{1,2})[\/\-.月](\d{1,2})/);if(!m)return Infinity;
+  const rest=t.slice(m.index+m[0].length),h=rest.match(/(\d{1,2})[:：](\d{2})/);
+  let hh=h?+h[1]:23,mm=h?+h[2]:59;
+  if(/下午|晚上|PM/i.test(t)&&hh<12)hh+=12;if(/上午|凌晨|AM/i.test(t)&&hh===12)hh=0;
+  const now=new Date(),at=y=>new Date(y,m[2]-1,+m[3],hh,mm).getTime();
+  if(m[1])return at(+m[1]);
+  const y=now.getFullYear();return[y-1,y,y+1].map(at).sort((a,b)=>Math.abs(a-now)-Math.abs(b-now))[0]}
+const dueKey=o=>cat(o)==="unpaid"?dueAt(o.due):Infinity;   // 只有未付款的需要追期限
 function toast(t,ms){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms||3500)}
 async function api(action,extra){
   const r=await fetch(API,{method:"POST",body:JSON.stringify(Object.assign({action:action,password:pw},extra||{}))});
@@ -131,13 +156,17 @@ async function load(name){
     if($("#app").hidden){$("#go").disabled=false;$("#go").textContent="登入"}
     else if(!cache[sheet])$("#list").innerHTML='<div class="empty">讀取失敗，請按「重新整理」</div>'}}
 
-function visible(){
+function visible(){const v=matched();return dueSort?v.slice().sort((a,b)=>{const x=dueKey(a),y=dueKey(b);return x===y?0:x<y?-1:1}):v}
+function matched(){
   const q=$("#q").value.trim().toLowerCase();
-  return orders.filter(o=>(flt==="all"||cat(o)===flt)&&(!q||[o.no,o.name,o.ig,o.email,o.last5].join(" ").toLowerCase().includes(q)))}
+  return orders.filter(o=>byPay(o)&&byShip(o)&&(!q||[o.no,o.name,o.ig,o.email,o.last5].join(" ").toLowerCase().includes(q)))}
 
 function render(){
-  const cnt={all:orders.length};orders.forEach(o=>{const k=cat(o);cnt[k]=(cnt[k]||0)+1});
+  const cnt={all:orders.filter(byShip).length};orders.filter(byShip).forEach(o=>{const k=cat(o);cnt[k]=(cnt[k]||0)+1});
   $("#chips").innerHTML=Object.keys(LABEL).map(k=>`<button data-f="${k}" class="${flt===k?"on":""}">${LABEL[k]} ${cnt[k]||0}</button>`).join("");
+  const sc={};orders.filter(byPay).forEach(o=>{const k=shipOf(o);sc[k]=(sc[k]||0)+1});
+  const names=[...new Set(SHIPS.concat(Object.keys(sc),shipF||[]))].filter(k=>sc[k]||k===shipF);
+  $("#ships").innerHTML=`<button data-s="" class="${shipF?"":"on"}">出貨不限</button>`+names.map(k=>`<button data-s="${esc(k)}" class="${shipF===k?"on":""}">${esc(k)} ${sc[k]||0}</button>`).join("");
   const unpaid=orders.filter(o=>["unpaid","check","issue"].includes(cat(o))).reduce((t,o)=>t+o.payNow,0);
   $("#sum").textContent=`共 ${orders.length} 筆；尚未完成對帳的應匯合計 NT$${unpaid}`;
   const v=visible();
@@ -200,6 +229,12 @@ $("#sheet").onchange=e=>load(e.target.value);
 $("#reload").onclick=()=>{load(sheet);msgBadge();mergeBadge()};
 $("#q").oninput=render;
 $("#chips").onclick=e=>{const f=e.target.dataset.f;if(f){flt=f;render()}};
+$("#ships").onclick=e=>{const v=e.target.dataset.s;if(v!==undefined){shipF=v;render()}};
+const setMenu=o=>{$("#menu").classList.toggle("open",o);$("#menuBtn").setAttribute("aria-expanded",o);menuLabel()};
+function menuLabel(){const n=todoN.msg+todoN.merge;$("#menuBtn").textContent="選單"+(n?" "+n:"")+($("#menu").classList.contains("open")?" ▴":" ▾")}
+$("#menuBtn").onclick=()=>setMenu(!$("#menu").classList.contains("open"));
+$("#menu").addEventListener("click",e=>{if(e.target.closest("button"))setMenu(false)});
+$("#sortDue").onclick=e=>{dueSort=!dueSort;const b=e.currentTarget;b.setAttribute("aria-pressed",dueSort);b.classList.toggle("p",dueSort);render()};
 $("#list").onclick=e=>{const c=e.target.closest(".c");if(!c)return;const n=c.dataset.no;
   sel.has(n)?sel.delete(n):sel.add(n);c.classList.toggle("on");bar()};
 $("#all").onclick=()=>{visible().forEach(o=>sel.add(o.no));render()};
@@ -302,7 +337,7 @@ $("#mb").onchange=e=>{if(e.target.classList.contains("oc"))$("#oamt").value=[...
 const CLRE=/^\s*(?:【結案】|\[結案\]|\/結案)\s*/;
 const isCl=m=>m.from==="賣家"&&CLRE.test(String(m.text||""));
 const clNote=m=>String(m.text||"").replace(CLRE,"").trim();
-function badge(n){todoN.msg=n||0;renderTodo();$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
+function badge(n){todoN.msg=n||0;menuLabel();renderTodo();$("#mgb").textContent=n?" "+n:"";$("#mgb").style.color=n?"var(--bad)":""}
 async function msgBadge(){try{const j=await api("adminMsgList");msgAll=j.threads;badge(j.pending)}catch(e){}}
 async function openMsgs(){
   try{const j=await api("adminMsgList");msgAll=j.threads;threads=j.threads.slice().sort((a,b)=>(b.pending?1:0)-(a.pending?1:0));badge(j.pending);$("#mt").textContent="留言";
@@ -310,7 +345,7 @@ async function openMsgs(){
     $("#modal").hidden=false}catch(e){toast(e.message)}}
 $("#msgs").onclick=openMsgs;
 let merges=[];
-function mergeCount(n){todoN.merge=n||0;renderTodo();$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
+function mergeCount(n){todoN.merge=n||0;menuLabel();renderTodo();$("#mrb").textContent=n?" "+n:"";$("#mrb").style.color="var(--bad)"}
 async function mergeBadge(){try{const j=await api("adminMergeList");mergeAll=j.list;mergeCount(j.pending)}catch(e){}}
 async function openMerges(){
   try{const j=await api("adminMergeList");merges=j.list;mergeAll=j.list;mergeCount(j.pending);$("#mt").textContent="合併出貨申請";
@@ -390,7 +425,7 @@ async function lockBtns(btn,fn){
 $("#mb").onclick=async e=>{
   const d=e.target.dataset;
   const g=e.target.closest("[data-go]");
-  if(g){$("#modal").hidden=true;flt="all";await load(g.dataset.sh);$("#q").value=g.dataset.go;render();return}
+  if(g){$("#modal").hidden=true;flt="all";shipF="";await load(g.dataset.sh);$("#q").value=g.dataset.go;render();return}
   if(d.wp!==undefined||d.wh!==undefined){const i=+(d.wp!==undefined?d.wp:d.wh),w=wishes[i],text=d.wh!==undefined?"":$("#wt"+i).value.trim();
     return lockBtns(e.target,async()=>{await api("adminWishSet",{row:w.row,item:w.item,text:text});toast(text?"已公開":"已下架");await openWishes()})}
   if(d.pg!==undefined){const i=+d.pg,g=progs[i],p=$("#pp"+i).value,date=$("#pe"+i).value,clear=$("#pc"+i).checked,body={group:g.group},what=[];
