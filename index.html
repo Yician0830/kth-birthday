@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BTS周邊代購/販售</title>
+<title>Thousand V｜BTS代購</title>
 <meta name="description" content="BTS 周邊代購與販售：開團一覽、線上下單、訂單進度查詢。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="BTS周邊代購/販售">
+<meta property="og:title" content="Thousand V｜BTS代購">
 <meta property="og:description" content="BTS 周邊代購與販售：開團一覽、線上下單、訂單進度查詢。">
 <meta property="og:url" content="https://yician0830.github.io/kth-birthday/">
-<meta property="og:image" content="https://yician0830.github.io/kth-birthday/og.png?v=5">
+<meta property="og:image" content="https://yician0830.github.io/kth-birthday/og.png?v=6">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
+<link rel="icon" type="image/png" href="icon.png?v=1">
+<link rel="apple-touch-icon" href="icon.png?v=1">
 <meta name="theme-color" content="#111111">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="BTS代購">
+<meta name="apple-mobile-web-app-title" content="Thousand V">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout: sticky top bar, filter chips, 2-col (mobile) to 4-col product grid, bottom-sheet cart. */
 :root{
@@ -32,7 +32,7 @@
   --accent:#8257d9; --accent-fg:#ffffff; --lilac:#c9b6f2; --lilac-soft:#efe7fc; --glow:#b9a2f4;
   --ok:#1d7a4a; --warn:#b4540a; --danger:#c0322b;
   --font-body:"Noto Sans TC",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:"Outfit","Noto Sans TC",system-ui,sans-serif;
+  --font-display:"Noto Sans TC",system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -452,7 +452,7 @@ footer{margin-top:40px;padding:28px 0 8px;border-top:1px solid var(--line)}
 :root{
   --bg:#f7f5fa; --fg:#241a3d; --muted:#6c6283; --line:#e6e0ef; --lilac:#d3c6ee; --lilac-soft:#f0ebf8;
   --berry:#b3263e;
-  --font-serif:"Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;
+  --font-serif:"Noto Sans TC",system-ui,sans-serif;
 }
 body{background:var(--bg)}
 header.top{background:color-mix(in srgb,var(--bg) 92%,transparent);box-shadow:none;border-bottom:1px solid var(--line)}
@@ -924,9 +924,9 @@ p.tlcap{animation:tlin .45s ease-out .5s both}
 /* 手機版頂端列：次要按鈕只留圖示、購物車只留圖示＋數量，整列維持單行；店名字級依螢幕寬度縮放，窄到放不下（約 345px 以下）才換行 */
 @media (max-width:520px){
   .bar{flex-wrap:nowrap;gap:6px}
-  .brand,.xmas .brand{font-size:clamp(13px,calc((100vw - 242px)/8.7),16px);white-space:nowrap;gap:8px;min-width:0}
+  .brand,.xmas .brand{font-size:clamp(13px,calc((100vw - 262px)/8.7),16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;gap:8px;min-width:0}
   .acts{flex:none;gap:0}
-  .acts .cart-btn:not(#openCart){padding:9px 6px}
+  .acts .cart-btn:not(#openCart){padding:9px 4px}
   .acts .cart-btn:not(#openCart) svg{display:block;width:21px;height:21px;opacity:.9}
   .acts .cart-btn:not(#openCart) span{display:none}
   .acts #openCart{padding:8px 9px;gap:5px;margin-left:4px}
@@ -1120,7 +1120,7 @@ html body .pd-more::after{content:"♥";position:absolute;left:50%;top:8px;trans
 <style id="mag">
 /* ===== 雜誌寫真風（想換回原本樣式，刪掉 id 為 mag 的整段 style 即可） ===== */
 html:root:root{--bg:#fff;--surface:#fff;--fg:#111;--muted:#6b6b6b;--line:#e4e4e4;--accent:#111;--accent-fg:#fff;--lilac:#cfcfcf;--lilac-soft:#f4f4f4;--glow:#999;color-scheme:light;
-  --font-display:"Playfair Display","Noto Serif TC",Georgia,serif;--font-serif:"Playfair Display","Noto Serif TC",Georgia,serif}
+  --font-display:"Playfair Display","Noto Sans TC",system-ui,sans-serif;--font-serif:"Playfair Display","Noto Sans TC",system-ui,sans-serif}
 html body{background:#fff}
 /* 裝飾收起來 */
 html.bday header.top::after,html.bday .brand::after{display:none!important}
@@ -1164,12 +1164,14 @@ html body #home .hm-cats b{letter-spacing:.06em}
 <body>
 <div class="topbar" id="topbar" hidden><span></span></div>
 <header class="top"><div class="bar">
-  <h1 class="brand" id="brand">BTS周邊代購/販售</h1>
-  <div class="acts"><button class="cart-btn" id="openNotice" aria-label="常見問題" title="常見問題"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>FAQ</span></button><button class="cart-btn" id="openWish" aria-label="許願" title="許願"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup" aria-label="查詢訂單" title="查詢訂單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>查詢訂單</span></button>
+  <h1 class="brand" id="brand"><img src="logo.png?v=1" alt="Thousand V"></h1>
+  <div class="acts"><button class="cart-btn" id="openNotice" aria-label="常見問題" title="常見問題"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>FAQ</span></button><button class="cart-btn" id="openWish" aria-label="許願" title="許願"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup" aria-label="查詢訂單" title="查詢訂單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>查詢訂單</span></button>
+    <button class="cart-btn" id="openSearch" aria-label="搜尋" title="搜尋" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>搜尋</span></button>
     <button class="cart-btn" id="openCart" aria-label="開啟購物車"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>購物車</span> <span class="n" id="cartN">0</span></button></div>
 </div>
 <div class="payremind" id="payRemind" role="alert" hidden></div>
-<nav class="menu" id="menu" aria-label="分類選單"></nav></header>
+<nav class="menu" id="menu" aria-label="分類選單"></nav>
+  <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div></header>
 
 
 <main class="wrap">
@@ -1180,7 +1182,6 @@ html body #home .hm-cats b{letter-spacing:.06em}
   </section>
   <div class="bdaybar"><span>HAPPY V DAY</span><b>12.30</b><small id="bdayCd"></small></div>
   <div id="shopNews"></div>
-  <div class="searchbox"><input type="search" id="search" placeholder="搜尋團名或品項" aria-label="搜尋團名或品項" autocomplete="off" enterkeyhint="search"></div>
   <section class="ov" id="ov" hidden></section>
   <div class="chips" id="chips" role="group" aria-label="商品分類"></div>
   <div class="chips stchips" id="stChips" role="group" aria-label="開團狀態"></div>
@@ -1199,7 +1200,7 @@ html body #home .hm-cats b{letter-spacing:.06em}
 <script>
 /* ============ 設定區：只需要改這裡 ============ */
 const CONFIG = {
-  SHOP_NAME: "BTS周邊代購/販售",
+  SHOP_NAME: "Thousand V",
   TAGLINE: "",   // 店名下方的說明，留空就不顯示
   // Google 試算表「商品」分頁 → 檔案 → 分享 → 發布到網路 → 選該分頁、格式選 CSV，貼上網址
   SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRxJfqIWpbFrGB2E9ayunwo7i8nPfiDA2wJvRu9Equ5eA32Ka8KBpRTFl3_EL9cWYwH6VdGTmPqzGI6/pub?gid=0&single=true&output=csv",
@@ -2872,7 +2873,7 @@ $("#openWish").onclick = ()=>renderWish();
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.getElementById("lb")) closeLayer(); });
 
 (async function init(){
-  document.title = CONFIG.SHOP_NAME; $("#brand").textContent = CONFIG.SHOP_NAME; {
+  document.title = CONFIG.SHOP_NAME + "｜BTS代購"; {
     const c = CONFIG.CONTACT || {}, links = [];
     const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     const IG = ico('<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>');
@@ -3162,7 +3163,7 @@ body.home #wxline:not(:empty){display:block}
   const layer = document.createElement("div"); layer.className = "wx"; layer.setAttribute("aria-hidden","true");
   const line = document.createElement("p"); line.id = "wxline";
   document.body.appendChild(layer);
-  const sb = document.querySelector(".searchbox"); if(sb) sb.before(line);
+  const sb = document.getElementById("ov"); if(sb) sb.before(line);
   const add = (cls, style) => { const e = document.createElement("i"); e.className = cls; e.style.cssText = style||""; layer.appendChild(e); };
   const rand = (a,b) => a + Math.random()*(b-a);
   function draw(kind, night, info){
@@ -3362,25 +3363,31 @@ html:root:root body .sheet button.pd-unfold:not(#_){display:block;margin:12px au
 html:root:root body .sheet button.pd-unfold[hidden]:not(#_){display:none}
 /* 搜尋收合 */
 body:not(.searching) .searchbox{display:none}
-html:root:root body .menu button.srch:not(#_){position:sticky;right:0;background:var(--surface)!important;color:#111}
+@media (max-width:400px){html:root:root body header.top .bar h1.brand{font-size:12.5px;letter-spacing:0;gap:6px}}   /* 多了搜尋圖示，窄手機的店名縮一點 */
+html:root:root body header.top .bar h1.brand::before{display:none}
+html:root:root body header.top .bar h1.brand img{display:block;height:54px;width:auto;max-width:100%;object-fit:contain}
+@media (max-width:520px){html:root:root body header.top .bar h1.brand img{height:44px}}
+header.top .searchbox{margin:0;padding:8px 16px 10px;max-width:640px;margin-inline:auto}
+body.has-kw :is(.bdaybar,#shopNews,#wxline,#ov){display:none!important}   /* 打字搜尋時讓結果直接出現在最上面 */
 </style>
 <script>
 (function(){
-  const menu = document.getElementById("menu"), input = document.getElementById("search");
-  const add = () => {   // 分類列每次重畫後，把「搜尋」鈕補回最右邊
-    if(!menu.firstChild || menu.querySelector(".srch")) return;
-    const b = document.createElement("button"); b.type = "button"; b.className = "srch"; b.textContent = "🔍 搜尋";
-    b.setAttribute("aria-expanded", String(document.body.classList.contains("searching")));
-    b.onclick = () => {
-      const on = document.body.classList.toggle("searching");
-      b.setAttribute("aria-expanded", String(on));
-      if(on){ input.focus({preventScroll:true}); input.scrollIntoView({block:"center"}); }
-      else if(input.value){ input.value = ""; input.dispatchEvent(new Event("input")); }
-    };
-    menu.appendChild(b);
+  const btn = document.getElementById("openSearch"), input = document.getElementById("search");
+  const set = on => { document.body.classList.toggle("searching", on); btn.setAttribute("aria-expanded", String(on)); };
+  btn.onclick = () => {
+    const on = !document.body.classList.contains("searching");
+    set(on);
+    if(on) input.focus({preventScroll:true});
+    else if(input.value){ input.value = ""; input.dispatchEvent(new Event("input")); }
   };
-  new MutationObserver(add).observe(menu, {childList:true});
-  add();
+  input.addEventListener("input", () => {
+    const has = !!input.value.trim(), was = document.body.classList.contains("has-kw");
+    document.body.classList.toggle("has-kw", has);
+    if(has && !was) scrollTo(0, 0);
+  });
+  // 其他功能清掉搜尋字時（切換分類等），把藏起來的區塊放回來
+  document.addEventListener("click", () => setTimeout(() => document.body.classList.toggle("has-kw", !!input.value.trim())));
+  if(input.value) set(true);
 })();
 </script>
 <style id="final">
