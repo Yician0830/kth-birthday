@@ -1160,11 +1160,16 @@ html body #home .hm-cats b{letter-spacing:.06em}
 #layer #orderForm{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #layer #orderForm>.sheet-b,#layer #orderForm>.sheet-f{flex:none;overflow:visible;max-height:none;min-height:auto}
 </style>
+<style>/* 標題 LOGO 尺寸要在最前面，避免重新整理時閃出大圖 */
+html:root:root body header.top .bar h1.brand::before{display:none}
+html:root:root body header.top .bar h1.brand img{display:block;height:54px;width:auto;max-width:100%;object-fit:contain}
+@media (max-width:520px){html:root:root body header.top .bar h1.brand img{height:44px}}
+</style>
 </head>
 <body>
 <div class="topbar" id="topbar" hidden><span></span></div>
 <header class="top"><div class="bar">
-  <h1 class="brand" id="brand"><img src="logo.png?v=2" alt="Thousand V"></h1>
+  <h1 class="brand" id="brand"><img src="logo.png?v=2" alt="Thousand V" width="154" height="54"></h1>
   <div class="acts"><button class="cart-btn" id="openNotice" aria-label="常見問題" title="常見問題"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>FAQ</span></button><button class="cart-btn" id="openWish" aria-label="許願" title="許願"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg><span>許願</span></button><button class="cart-btn" id="openLookup" aria-label="查詢訂單" title="查詢訂單"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg><span>查詢訂單</span></button>
     <button class="cart-btn" id="openSearch" aria-label="搜尋" title="搜尋" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>搜尋</span></button>
     <button class="cart-btn" id="openCart" aria-label="開啟購物車"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>購物車</span> <span class="n" id="cartN">0</span></button></div>
