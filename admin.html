@@ -397,7 +397,7 @@ function parseMyship(wb){
     rows.slice(h+1).forEach(r=>{
       const cm=String(r[ix("訂單編號")]).trim();if(!cm)return;
       const text=fields.map(i=>r[i]).join(" ").normalize("NFKC").toUpperCase();
-      const nos=[...new Set([...text.matchAll(/TAEBDAY[\s\-_—–]*([A-Z0-9]{6})(?![A-Z0-9])/g)].map(m=>"TAEBDAY-"+m[1]))];
+      const nos=[...new Set([...text.matchAll(/(?<![A-Z])(TAEBDAY|TV)[\s\-_—–]*([A-Z0-9]{6})(?![A-Z0-9])/g)].map(m=>m[1]+"-"+m[2]))];
       const state=String(r[ix("狀態")]).split("\n")[0].trim();
       if(!nos.length)return noNo.push(`${cm} ${r[ix("收件人姓名")]||""}（${state}）`);
       items.push({cm:cm,nos:nos,track:String(r[ix("配送單編號")]).trim(),state:state})})});
