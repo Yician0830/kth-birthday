@@ -1437,6 +1437,28 @@ function normOpts(a){ return (a||[]).map(o=>({name:o.name, price:Number(o.price)
 function keyOf(id,opt){ return opt ? id+"||"+opt : id; }
 function splitKey(k){ const i=k.indexOf("||"); return i<0 ? {id:k,opt:""} : {id:k.slice(0,i),opt:k.slice(i+2)}; }
 function imgsOf(p){ return String(p.image||"").split(/[\s|]+/).filter(Boolean); }
+/* ---- 款式圖片：商品說明寫「款式圖：款式A=2、款式B=3」（數字＝image 欄的第幾張，也可以直接貼圖片網址） ---- */
+const OPT_IMG_RE = /^款式圖\s*[：:]\s*(.*)$/;
+function optImgs(p){
+  const map = new Map(), list = imgsOf(p);
+  String(p.description||"").split(/\r?\n/).forEach(l=>{
+    const m = l.trim().match(OPT_IMG_RE); if(!m) return;
+    m[1].split(/[、，,]/).forEach(x=>{
+      const kv = x.match(/^(.+?)\s*[=＝]\s*(.+)$/); if(!kv) return;
+      const v = kv[2].trim(), url = /^\d+$/.test(v) ? list[Number(v)-1] : v;
+      if(url) map.set(kv[1].trim(), url);
+    });
+  });
+  return map;
+}
+function picsOf(p){ return [...new Set([...imgsOf(p), ...optImgs(p).values()])]; }   // 詳細視窗用：含只寫在款式圖的網址
+function showOptPic(){
+  const p = products.find(x=>x.id===pd.id); if(!p) return;
+  const i = picsOf(p).indexOf(optImgs(p).get(pd.opt)), main = $(".pd-main");
+  if(i<0 || !main) return;
+  pd.img = i; main.src = picsOf(p)[i];
+  document.querySelectorAll("[data-pdimg]").forEach(x=>x.setAttribute("aria-pressed", String(Number(x.dataset.pdimg)===i)));
+}
 function limitOf(p){ return Number(p.limit)>0 ? Number(p.limit) : CONFIG.DEFAULT_LIMIT; }
 function hasOpts(p){ return p.options && p.options.length>0; }
 function stockOf(p,opt){ if(hasOpts(p)){ const o=p.options.find(x=>x.name===opt); return o?o.stock:0; } return p.stock; }
@@ -1600,7 +1622,7 @@ function moreHtml(p){
   return body ? `<section class="pd-more"><h4>商品說明</h4>${body}</section>` : "";
 }
 function descHtml(d, noShip){
-  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !MORE_RE.test(x) && !SHOP_RE.test(x) && !BUY_RE.test(x) && !(noShip && SHIP_RE.test(x)));
+  const lines = String(d||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !MORE_RE.test(x) && !OPT_IMG_RE.test(x) && !SHOP_RE.test(x) && !BUY_RE.test(x) && !(noShip && SHIP_RE.test(x)));
   if(!lines.length) return "";
   return `<div class="desc-list">${lines.map(l=>{
     const m = l.match(/^([^：:]{1,8})[：:]\s*(.+)$/);
@@ -1791,7 +1813,7 @@ function drawDetail(){
   const p = products.find(x=>x.id===pd.id); if(!p){ closeLayer(); return; }
   const old = $("#layer .pd .sheet-b"), top = old ? old.scrollTop : 0;
   const oldRow = $("#layer .rec-row"), recX = oldRow && old.dataset.id===p.id ? oldRow.scrollLeft : 0;
-  const out = soldOut(p), st = saleState(p), off = out || st!=="live", url = buyUrl(p), ims = imgsOf(p);
+  const out = soldOut(p), st = saleState(p), off = out || st!=="live", url = buyUrl(p), ims = picsOf(p);
   const opts = (hasOpts(p) && !url) ? p.options : [];
   if(!opts.some(o=>o.name===pd.opt && o.stock>0)) pd.opt = (opts.find(o=>o.stock>0)||{}).name || "";
   const left = o => (CONFIG.SHOW_STOCK && o.stock<=CONFIG.LOW_STOCK ? `（剩 ${o.stock}）` : "");
@@ -1823,7 +1845,7 @@ function drawDetail(){
   foldMore(p.id);
   const body = $("#layer .pd .sheet-b"); body.scrollTop = top; body.dataset.id = p.id;
   const row = $("#layer .rec-row"); if(row) row.scrollLeft = recX;
-  const s = $("#pdOpt"); if(s) s.onchange = ()=>{ pd.opt = s.value; syncQty(); };
+  const s = $("#pdOpt"); if(s) s.onchange = ()=>{ pd.opt = s.value; showOptPic(); syncQty(); };
   syncQty();
 }
 // 詳情圖先收合，超過高度才出現「看完整介紹」
@@ -2024,7 +2046,7 @@ function renderCart(notes){
   const sub = subtotal();
   openSheet(`<div class="sheet-h"><h3>購物車</h3><button class="x" data-act="close" aria-label="關閉">×</button></div>
     <div class="sheet-b">${box}${items.map(({k,p,opt,q})=>`<div class="line">
-      <div class="s">${imgsOf(p)[0]?`<img src="${esc(imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
+      <div class="s">${(optImgs(p).get(opt)||imgsOf(p)[0])?`<img src="${esc(optImgs(p).get(opt)||imgsOf(p)[0])}" alt="" onerror="this.remove()">`:esc(p.name.slice(0,1))}</div>
       <div class="t"><b>${esc(p.name)}${opt?`｜${esc(opt)}`:""}</b><span>${cartPrice(p,items,opt)}</span>${cartShip(p)}</div>
       <div class="qty"><button data-q="${esc(k)}" data-d="-1" aria-label="減少">−</button><output>${q}</output><button data-q="${esc(k)}" data-d="1" aria-label="增加">＋</button></div>
     </div>`).join("")}</div>
@@ -2810,8 +2832,8 @@ document.addEventListener("click", e=>{
   if(t.classList.contains("wl")){ renderWait(t.dataset.id); return; }
   if(t.classList.contains("arr")){ const sl=t.closest(".thumb").querySelector(".slides"); if(sl) sl.scrollBy({left:Number(t.dataset.dir)*sl.clientWidth,behavior:"smooth"}); return; }
   if(t.classList.contains("more")){ openDetail(t.dataset.id); return; }
-  if(t.dataset.ob!==undefined){ pd.opt = t.dataset.ob; document.querySelectorAll(".ob").forEach(x=>x.setAttribute("aria-pressed", String(x===t))); syncQty(); return; }
-  if(t.dataset.pdimg!==undefined){ pd.img = Number(t.dataset.pdimg); $(".pd-main").src = imgsOf(products.find(x=>x.id===pd.id))[pd.img]; document.querySelectorAll("[data-pdimg]").forEach(x=>x.setAttribute("aria-pressed", String(x===t))); return; }
+  if(t.dataset.ob!==undefined){ pd.opt = t.dataset.ob; document.querySelectorAll(".ob").forEach(x=>x.setAttribute("aria-pressed", String(x===t))); showOptPic(); syncQty(); return; }
+  if(t.dataset.pdimg!==undefined){ pd.img = Number(t.dataset.pdimg); $(".pd-main").src = picsOf(products.find(x=>x.id===pd.id))[pd.img]; document.querySelectorAll("[data-pdimg]").forEach(x=>x.setAttribute("aria-pressed", String(x===t))); return; }
   if(t.classList.contains("add")){ const inPd = !!t.closest(".pd"); if(add(t.dataset.id, inPd ? pd.opt : "", inPd ? pd.qty : 1) && t.isConnected){ cartBurst(t); if(inPd){ pd.qty = 1; syncQty(); } } return; }
   if(t.dataset.pdq!==undefined){ pd.qty += Number(t.dataset.pdq); syncQty(); return; }
   if(t.dataset.q){ setQty(t.dataset.q, (cart[t.dataset.q]||0)+Number(t.dataset.d)); return; }
@@ -2929,7 +2951,7 @@ $("#layer").addEventListener("click", e=>{   // 詳細視窗的大圖：全螢�
   const long = e.target.closest(".pd-more img");
   if(long){ const all = [...document.querySelectorAll(".pd-more img")]; openLightbox(all.map(i=>i.getAttribute("src")), all.indexOf(long), long.alt); return; }
   if(!e.target.classList.contains("pd-main")) return;
-  const p = products.find(x=>x.id===pd.id); if(p) openLightbox(imgsOf(p), pd.img, p.name);
+  const p = products.find(x=>x.id===pd.id); if(p) openLightbox(picsOf(p), pd.img, p.name);
 });
 /* ---- 加到主畫面（PWA）：註冊 service worker；失敗也不影響購物 ---- */
 if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
