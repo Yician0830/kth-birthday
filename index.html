@@ -1452,7 +1452,7 @@ function rowsToProducts(rows){
     const o={}; head.forEach((h,i)=>o[h]=(r[i]||"").trim()); return {
       id:o.id, name:o.name, price:Number(o.price)||0, deal_qty:Number(o.deal_qty)||0, deal_price:Number(o.deal_price)||0, image:o.image||"", category:o.category||"其他", group:(o.group||o["團名"]||o["團"]||""), progress:(o.progress||o["進度"]||""),
       stock:o.stock===""?999:Number(o.stock), description:o.description||"", shop:String(o.shop||o["通路"]||"").trim(), status:(o.status||"on").toLowerCase(), tag:o.tag||"",
-      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), pin:String(o.pin||o["釘選"]||"").trim(), bonus:o.bonus||"", eta:o.eta||o["預計到貨"]||o.arrival||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty), bonusTotal:(o.bonus_total===undefined||o.bonus_total==="")?((o["贈品總數"]===undefined||o["贈品總數"]==="")?null:Number(o["贈品總數"])):Number(o.bonus_total)
+      start:parseTime(o.start), end:parseTime(o.end), options:normOpts(parseOptions(o.options)), limit:Number(o.limit)||0, balance:(o.balance===undefined||o.balance==="")?null:Number(o.balance), payhours:Number(o.payhours||o["付款時數"])||0, payuntil:parseTime(o.payuntil||o["付款期限"]), pin:String(o.pin||o["釘選"]||"").trim(), bonus:o.bonus||"", krw:Number(o.krw)||0, gift_krw:Number(o.gift_krw)||0, gift_name:o.gift_name||"", gift_repeat:o.gift_repeat||"", eta:o.eta||o["預計到貨"]||o.arrival||"", bonusLeft:o.bonus_qty===undefined||o.bonus_qty===""?null:Number(o.bonus_qty), bonusTotal:(o.bonus_total===undefined||o.bonus_total==="")?((o["贈品總數"]===undefined||o["贈品總數"]==="")?null:Number(o["贈品總數"])):Number(o.bonus_total)
     };
   }).filter(p=>p.id && p.name && p.status!=="off");
 }
@@ -1809,7 +1809,7 @@ function renderGrid(){
       <div class="info"><h3 class="name"><button type="button" class="nmb more" data-id="${esc(p.id)}">${esc(p.name)}</button></h3>
       <div class="cbot">
       ${whenLine}
-      <div class="row"><span class="price">${listPrice(p)}</span>${url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>`
+      <div class="row"><span class="price">${listPrice(p)}${krwTag(p)}</span>${url && !off ? `<a class="add" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">賣貨便下單</a>`
         : off ? `<button class="add more" data-id="${esc(p.id)}">${st==="soon"?"未開賣":st==="ended"?"查看":"售完"}</button>`
         : hasOpts(p) ? `<button class="add more" data-id="${esc(p.id)}">選款式</button>`
         : `<button class="add" data-id="${esc(p.id)}">${p.grab?"登記":"加入"}</button>`}</div></div></div>
@@ -1862,8 +1862,8 @@ function drawDetail(){
       <div class="pd-pic">${ims.length ? `<img class="pd-main" src="${esc(ims[pd.img]||ims[0])}" alt="${esc(p.name)}">` : ""}
         ${ims.length>1 ? `<div class="pd-thumbs">${ims.map((u,i)=>`<button type="button" data-pdimg="${i}" aria-pressed="${i===pd.img}" aria-label="第 ${i+1} 張圖"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
       <div class="pd-info"><span class="cat">${esc(shopOf(p))}</span><h3 class="name">${esc(p.name)}</h3>
-        <span class="price">${fmt(priceOf(p,pd.opt))}</span>
-        ${stageBar(p)}${payLine(p)}${whenLine}${bonusLine(p)}${dealLine(p)}
+        <span class="price">${fmt(priceOf(p,pd.opt))}${krwTag(p)}</span>
+        ${stageBar(p)}${payLine(p)}${whenLine}${bonusLine(p)}${krwGiftLine(p)}${dealLine(p)}
         ${sel}
         ${!off && !url && !p.grab ? `<div class="pd-qty"><h4>選擇數量</h4><div class="qty"><button type="button" data-pdq="-1" aria-label="減少">−</button><output></output><button type="button" data-pdq="1" aria-label="增加">＋</button></div></div>` : ""}
         ${lim<99 && !url ? `<p class="when" style="color:var(--muted)">每人${hasOpts(p)?"每款":""}限購 ${lim} 個</p>` : ""}
@@ -1961,6 +1961,24 @@ function giftOf(x){
 function giftBox(x, title){
   const g = giftOf(x); if(!g) return "";
   return `<div class="gift"><b>🎉 ${esc(title||"恭喜！這筆訂單獲得限定贈品")}</b>${esc(g)}<span class="hint">（隨商品一起寄出）</span></div>`;
+}
+/* ---- 韓幣滿額贈：商品表 krw（韓幣原價）、gift_krw（門檻）、gift_name（贈品）、gift_repeat（Y＝每滿一次送一份）。同一個團分開計算 ---- */
+const won = n => "₩" + Number(n).toLocaleString("en-US");
+const krwRule = g => products.find(p=>grpKey(p)===g && Number(p.gift_krw)>0 && p.gift_name);
+const krwTag = p => Number(p.krw)>0 ? `<small style="margin-left:6px;font-size:.7em;font-weight:400;opacity:.65">${won(p.krw)}</small>` : "";
+function krwGiftLine(p){
+  const r = krwRule(grpKey(p)); if(!r) return "";
+  return `<p class="bonus">🎁 本團滿 ${won(r.gift_krw)} 送 ${esc(r.gift_name)}${/^y/i.test(r.gift_repeat||"")?"（每滿一次送一份）":""}</p>`;
+}
+function krwNote(items){
+  return [...new Set(items.map(x=>grpKey(x.p)))].map(g=>{
+    const r = krwRule(g); if(!r) return "";
+    const sum = items.filter(x=>grpKey(x.p)===g).reduce((t,x)=>t+(Number(x.p.krw)||0)*x.q, 0), min = Number(r.gift_krw);
+    const rep = /^y/i.test(r.gift_repeat||""), n = sum<min ? 0 : rep ? Math.floor(sum/min) : 1;
+    const msg = !n ? `再加 ${won(min-sum)} 可獲贈 ${esc(r.gift_name)}`
+      : `🎁 已達門檻，贈送 ${esc(r.gift_name)} × ${n}（NT$0）${rep?`，再加 ${won(min*(n+1)-sum)} 多送 1 份`:""}`;
+    return `<p class="hint" style="font-weight:700">「${esc(g)}」韓幣合計 ${won(sum)}<br>${msg}</p>`;
+  }).join("");
 }
 function cartItems(){
   return Object.entries(cart).map(([k,q])=>{ const {id,opt}=splitKey(k); return {k,opt,p:products.find(x=>x.id===id),q}; }).filter(x=>x.p);
@@ -2083,6 +2101,7 @@ function renderCart(notes){
     </div>`).join("")}</div>
     <div class="sheet-f">
       <div class="sum total"><span>商品小計</span><span>${fmt(sub)}</span></div>
+      ${krwNote(items)}
       ${needSplit()
         ? `<p class="hint" style="color:var(--danger);font-weight:700">購物車裡有不同團的商品，每個團要分開下單（付款方式與到貨賣場都不同），請一次結帳一個團：</p>`
           + cartGroups().map(g=>`<button class="btn" data-act="checkoutgrp" data-g="${esc(g.key)}">結帳「${esc(g.key)}」${fmt(itemsTotal(g.items))}</button>`).join("")
@@ -2115,6 +2134,7 @@ function renderCheckout(){
       </div>
       <div class="sheet-f">
         ${breakdown(checkoutItems())}
+        ${krwNote(checkoutItems())}
         <p class="hint" style="color:var(--danger);font-weight:700">請於${payWithin(Date.now(), checkoutItems()[0] ? grpKey(checkoutItems()[0].p) : "")}完成匯款並回報，逾期訂單將取消。</p>
         <p class="hint">${esc(CONFIG.AFTER_ORDER_NOTE)}</p>
         <label class="agree"><input type="checkbox" id="fAgree"><span>我已閱讀並同意：${consentText(checkoutItems())}</span></label>
