@@ -1962,22 +1962,24 @@ function giftBox(x, title){
   const g = giftOf(x); if(!g) return "";
   return `<div class="gift"><b>🎉 ${esc(title||"恭喜！這筆訂單獲得限定贈品")}</b>${esc(g)}<span class="hint">（隨商品一起寄出）</span></div>`;
 }
-/* ---- 韓幣滿額贈：商品表 krw（韓幣原價）、gift_krw（門檻）、gift_name（贈品）、gift_repeat（Y＝每滿一次送一份）。同一個團分開計算 ---- */
-const won = n => "₩" + Number(n).toLocaleString("en-US");
+/* ---- 滿額贈（日區商店顯示日圓）：商品表 krw（韓幣原價）、gift_krw（門檻）、gift_name（贈品）、gift_repeat（Y＝每滿一次送一份）。同一個團分開計算 ---- */
+const isJP = p => /JP|JAPAN|日本|日區/i.test(shopOf(p)||"");
+const groupJP = g => products.some(p=>grpKey(p)===g && isJP(p));
+const won = (n, jp) => (jp ? "¥" : "₩") + Number(n).toLocaleString("en-US");
 const krwRule = g => products.find(p=>grpKey(p)===g && Number(p.gift_krw)>0 && p.gift_name);
-const krwTag = p => Number(p.krw)>0 ? `<small style="margin-left:6px;font-size:.7em;font-weight:400;opacity:.65">${won(p.krw)}</small>` : "";
+const krwTag = p => Number(p.krw)>0 ? `<small style="margin-left:6px;font-size:.7em;font-weight:400;opacity:.65">${won(p.krw, isJP(p))}</small>` : "";
 function krwGiftLine(p){
   const r = krwRule(grpKey(p)); if(!r) return "";
-  return `<p class="bonus">🎁 本團滿 ${won(r.gift_krw)} 送 ${esc(r.gift_name)}${/^y/i.test(r.gift_repeat||"")?"（每滿一次送一份）":""}</p>`;
+  return `<p class="bonus">🎁 本團滿 ${won(r.gift_krw, groupJP(grpKey(p)))}${groupJP(grpKey(p))?"（日圓）":"（韓元）"} 送 ${esc(r.gift_name)}${/^y/i.test(r.gift_repeat||"")?"（每滿一次送一份）":""}</p>`;
 }
 function krwNote(items){
   return [...new Set(items.map(x=>grpKey(x.p)))].map(g=>{
     const r = krwRule(g); if(!r) return "";
     const sum = items.filter(x=>grpKey(x.p)===g).reduce((t,x)=>t+(Number(x.p.krw)||0)*x.q, 0), min = Number(r.gift_krw);
     const rep = /^y/i.test(r.gift_repeat||""), n = sum<min ? 0 : rep ? Math.floor(sum/min) : 1;
-    const msg = !n ? `再加 ${won(min-sum)} 可獲贈 ${esc(r.gift_name)}`
-      : `🎁 已達門檻，贈送 ${esc(r.gift_name)} × ${n}（NT$0）${rep?`，再加 ${won(min*(n+1)-sum)} 多送 1 份`:""}`;
-    return `<p class="hint" style="font-weight:700">「${esc(g)}」韓幣合計 ${won(sum)}<br>${msg}</p>`;
+    const msg = !n ? `再加 ${won(min-sum, groupJP(g))}${groupJP(g)?"（日圓）":"（韓元）"} 可獲贈 ${esc(r.gift_name)}`
+      : `🎁 已達門檻，贈送 ${esc(r.gift_name)} × ${n}（NT$0）${rep?`，再加 ${won(min*(n+1)-sum, groupJP(g))}${groupJP(g)?"（日圓）":"（韓元）"} 多送 1 份`:""}`;
+    return `<p class="hint" style="font-weight:700">「${esc(g)}」${groupJP(g)?"日幣":"韓幣"}合計 ${won(sum, groupJP(g))}<br>${msg}</p>`;
   }).join("");
 }
 function cartItems(){
@@ -3471,6 +3473,27 @@ html body header.top .menu{padding-top:4px;border-bottom:0}
   const set = () => document.documentElement.style.setProperty("--hdr", h.offsetHeight + "px");
   if(window.ResizeObserver) new ResizeObserver(set).observe(h);
   set();
+})();
+</script>
+<style>
+/* ---- 開著任何頁面／視窗時，上方那一列（FAQ、許願、查詢訂單、搜尋、購物車）固定顯示 ---- */
+html:root:root:root body:has(#layer .sheet) header.top:not(#_){position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;margin:0;z-index:25}
+html:root:root:root body:has(#layer .sheet) header.top :is(.menu,.searchbox,.payremind):not(#_){display:none}
+html:root:root:root body #layer .scrim:not(#_){top:var(--headh,70px)}
+html:root:root:root body #layer .sheet:not(#_){max-height:calc(100dvh - var(--headh,70px) - 8px)}
+html:root:root:root body #layer .sheet.pd:not(#_){top:var(--headh,70px);height:auto;max-height:none}
+@media (min-width:720px){html:root:root:root body #layer .sheet:not(#_){top:var(--headh,70px);max-height:none}}   /* 電腦版側欄也從上方列下面開始 */
+</style>
+<script>
+(function(){
+  const layer = document.getElementById("layer"), head = document.querySelector("header.top");
+  if(!layer || !head) return;
+  // 量出上方列的實際高度，讓頁面從它下面開始
+  const measure = ()=>{ if(layer.querySelector(".sheet")) document.documentElement.style.setProperty("--headh", head.getBoundingClientRect().bottom + "px"); };
+  new MutationObserver(measure).observe(layer, {childList:true, subtree:true});
+  addEventListener("resize", measure);
+  // 按搜尋或 logo 時，先關掉目前的頁面
+  ["openSearch","brand"].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener("click", ()=>{ if(layer.querySelector(".sheet")) layer.innerHTML = ""; }, true); });
 })();
 </script>
 </body>
